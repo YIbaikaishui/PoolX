@@ -23,6 +23,7 @@ const (
 	PortProfileStrategyURLTest     = "url-test"
 	PortProfileStrategyFallback    = "fallback"
 	PortProfileStrategyLoadBalance = "load-balance"
+	PortProfileStrategyRotation    = "rotation" // 每次请求轮换IP（load-balance + round-robin）
 )
 
 // KernelInstance Status Constants
@@ -106,10 +107,10 @@ type PortProfileProxySettings struct {
 // DefaultPortProfileProxySettings returns sensible defaults
 func DefaultPortProfileProxySettings() PortProfileProxySettings {
 	return PortProfileProxySettings{
-		StrategyType:        PortProfileStrategySelect,
+		StrategyType:        PortProfileStrategyRotation, // 默认每次请求轮换IP
 		TestURL:             "https://cp.cloudflare.com/generate_204",
 		TestIntervalSeconds: 300,
-		LoadBalanceStrategy: "consistent-hashing",
+		LoadBalanceStrategy: "round-robin", // 轮询模式确保每次请求换IP
 		UDPEnabled:          true,
 		AuthEnabled:         false,
 	}

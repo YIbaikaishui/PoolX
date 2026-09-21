@@ -53,15 +53,15 @@ export function PortProfilesPage() {
   const [mixedPort, setMixedPort] = useState(7890);
   const [listenHost, setListenHost] = useState('0.0.0.0');
   const [strategyType, setStrategyType] = useState<
-    'select' | 'url-test' | 'fallback' | 'load-balance'
-  >('select');
+    'select' | 'url-test' | 'fallback' | 'load-balance' | 'rotation'
+  >('rotation');
   const [testUrl, setTestUrl] = useState(
     'https://cp.cloudflare.com/generate_204',
   );
   const [testInterval, setTestInterval] = useState(300);
   const [loadBalanceStrategy, setLoadBalanceStrategy] = useState<
     'consistent-hashing' | 'round-robin'
-  >('consistent-hashing');
+  >('round-robin');
   const [udpEnabled, setUdpEnabled] = useState(true);
   const [authEnabled, setAuthEnabled] = useState(false);
   const [authUsername, setAuthUsername] = useState('admin');
@@ -106,10 +106,10 @@ export function PortProfilesPage() {
     setName(`Profile-${Math.floor(1000 + Math.random() * 9000)}`);
     setMixedPort(7890 + profiles.length);
     setListenHost('0.0.0.0');
-    setStrategyType('select');
+    setStrategyType('rotation');
     setTestUrl('https://cp.cloudflare.com/generate_204');
     setTestInterval(300);
-    setLoadBalanceStrategy('consistent-hashing');
+    setLoadBalanceStrategy('round-robin');
     setUdpEnabled(true);
     setAuthEnabled(false);
     setAuthUsername('admin');
@@ -243,7 +243,7 @@ export function PortProfilesPage() {
             工作台 (端口配置)
           </h1>
           <p className='text-sm text-muted-foreground'>
-            定义代理监听入口、选择出口节点集合与策略（轮询/自动选优/故障转移）
+            定义代理监听入口、选择出口节点集合与策略（轮换IP/轮询/自动选优/故障转移）
           </p>
         </div>
         <Button onClick={openCreateDialog} className='gap-2'>
@@ -384,13 +384,16 @@ export function PortProfilesPage() {
                 <Select
                   value={strategyType}
                   onValueChange={(
-                    val: 'select' | 'url-test' | 'fallback' | 'load-balance',
+                    val: 'select' | 'url-test' | 'fallback' | 'load-balance' | 'rotation',
                   ) => setStrategyType(val)}
                 >
                   <SelectTrigger className='mt-1'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value='rotation'>
+                      轮换IP (rotation) - 每次请求换IP
+                    </SelectItem>
                     <SelectItem value='select'>手动选择 (select)</SelectItem>
                     <SelectItem value='url-test'>
                       自动优选 (url-test)
@@ -406,7 +409,7 @@ export function PortProfilesPage() {
               </div>
             </div>
 
-            {strategyType === 'load-balance' && (
+            {(strategyType === 'load-balance' || strategyType === 'rotation') && (
               <div className='space-y-1.5 bg-muted/40 p-3 rounded-lg border'>
                 <label className='text-xs font-semibold text-foreground'>
                   负载均衡策略
@@ -430,7 +433,9 @@ export function PortProfilesPage() {
                   </SelectContent>
                 </Select>
                 <p className='text-[11px] text-muted-foreground leading-normal'>
-                  一致性哈希会尽量让相同顶级域名走同一节点，轮询会平均分配请求。
+                  {strategyType === 'rotation' 
+                    ? '轮换IP模式：每次请求都会使用不同的出口节点，确保IP轮换。'
+                    : '一致性哈希会尽量让相同顶级域名走同一节点，轮询会平均分配请求。'}
                 </p>
               </div>
             )}

@@ -134,15 +134,22 @@ func buildStrategyGroup(_ clash.PortProfile, proxySettings clash.PortProfileProx
 		"proxies": proxyNames,
 	}
 
-	switch normalizeStrategyType(proxySettings.StrategyType) {
+	strategyType := normalizeStrategyType(proxySettings.StrategyType)
+	switch strategyType {
 	case clash.PortProfileStrategyURLTest, clash.PortProfileStrategyFallback, clash.PortProfileStrategyLoadBalance:
+		result["url"] = fallbackString(strings.TrimSpace(proxySettings.TestURL), "https://cp.cloudflare.com/generate_204")
+		result["interval"] = normalizePositive(proxySettings.TestIntervalSeconds, 300)
+	case clash.PortProfileStrategyRotation:
+		// rotation策略：映射为load-balance + round-robin，确保每次请求轮换IP
+		result["type"] = clash.PortProfileStrategyLoadBalance
+		result["strategy"] = "round-robin"
 		result["url"] = fallbackString(strings.TrimSpace(proxySettings.TestURL), "https://cp.cloudflare.com/generate_204")
 		result["interval"] = normalizePositive(proxySettings.TestIntervalSeconds, 300)
 	default:
 		result["type"] = clash.PortProfileStrategySelect
 	}
 
-	if proxySettings.StrategyType == clash.PortProfileStrategyLoadBalance {
+	if strategyType == clash.PortProfileStrategyLoadBalance {
 		result["strategy"] = normalizeLoadBalanceStrategy(proxySettings.LoadBalanceStrategy)
 		if proxySettings.LoadBalanceLazy {
 			result["lazy"] = true
@@ -166,7 +173,7 @@ func normalizeLoadBalanceStrategy(value string) string {
 
 func normalizeStrategyType(value string) string {
 	switch strings.TrimSpace(value) {
-	case clash.PortProfileStrategyURLTest, clash.PortProfileStrategyFallback, clash.PortProfileStrategyLoadBalance:
+	case clash.PortProfileStrategyURLTest, clash.PortProfileStrategyFallback, clash.PortProfileStrategyLoadBalance, clash.PortProfileStrategyRotation:
 		return strings.TrimSpace(value)
 	default:
 		return clash.PortProfileStrategySelect
