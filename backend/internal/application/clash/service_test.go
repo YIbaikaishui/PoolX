@@ -20,6 +20,9 @@ func setupTestService(t *testing.T) (*clash.Service, context.Context) {
 	if err != nil {
 		t.Fatalf("failed to create test db: %v", err)
 	}
+	// 必须先于 t.TempDir 的清理关闭连接：Cleanup 是后进先出，
+	// 这样 Windows 上删除临时目录时 SQLite 文件句柄已经释放。
+	t.Cleanup(func() { _ = db.Close() })
 
 	if err := db.InitializeSchema(ctx); err != nil {
 		t.Fatalf("failed to initialize schema: %v", err)
