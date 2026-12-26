@@ -58,7 +58,7 @@ func RenderSubscriptionConfig(input SubscriptionRenderInput) (*SubscriptionResul
 	group := buildStrategyGroup(input.Profile, proxySettings, groupName, proxyNames)
 
 	config := map[string]any{
-		"proxies":      proxies,
+		fieldProxies:   proxies,
 		"proxy-groups": []map[string]any{group},
 		"rules": []string{
 			fmt.Sprintf("MATCH,%s", groupName),

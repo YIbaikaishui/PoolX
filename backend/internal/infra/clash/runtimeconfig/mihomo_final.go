@@ -131,7 +131,7 @@ func RenderFinalMihomoConfig(input AggregatedMihomoInput) (*FinalRenderResult, e
 		"external-controller": input.ControllerAddress,
 		"secret":              input.ControllerSecret,
 		"listeners":           listeners,
-		"proxies":             proxies,
+		fieldProxies:          proxies,
 		"proxy-groups":        groups,
 		"rules": []string{
 			"MATCH,DIRECT",

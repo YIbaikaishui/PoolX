@@ -22,8 +22,6 @@ import (
 	"github.com/Rain-kl/Foam/backend/internal/repository"
 )
 
-
-
 var (
 	ErrNotFound      = repository.ErrNotFound
 	ErrInvalidInput  = errors.New("请求参数无效")
@@ -953,11 +951,7 @@ func (s *Service) StartKernel(ctx context.Context, input StartKernelInput) (*cla
 
 	if err := s.kernelInstanceRepo.Upsert(ctx, inst); err != nil {
 		_ = cmd.Process.Kill()
-		s.mu.Lock()
-		if s.activeCmd == cmd {
-			s.activeCmd = nil
-		}
-		s.mu.Unlock()
+		s.detachActiveCmd(cmd)
 		return nil, fmt.Errorf("保存内核实例状态失败: %w", err)
 	}
 
@@ -973,67 +967,78 @@ func (s *Service) StartKernel(ctx context.Context, input StartKernelInput) (*cla
 	select {
 	case waitErr := <-done:
 		// Process died before 600ms — collect errors and surface them
-		s.mu.Lock()
-		if s.activeCmd == cmd {
-			s.activeCmd = nil
-		}
-		s.mu.Unlock()
-
-		s.logMu.Lock()
-		logSnapshot := make([]string, len(s.processLogBuf))
-		copy(logSnapshot, s.processLogBuf)
-		s.logMu.Unlock()
-
-		errMsg := extractKernelError(logSnapshot)
-		if errMsg == "" && waitErr != nil {
-			errMsg = waitErr.Error()
-		}
-
-		stopTime := time.Now()
-		inst.Status = clash.KernelInstanceStatusStopped
-		inst.PID = nil
-		inst.LastError = errMsg
-		inst.LastStoppedAt = &stopTime
-		if upsertErr := s.kernelInstanceRepo.Upsert(ctx, inst); upsertErr != nil {
-			return nil, fmt.Errorf("内核启动后异常退出: %s (且状态写回失败: %v)", errMsg, upsertErr)
-		}
-
-		if errMsg != "" {
-			return nil, fmt.Errorf("内核启动后异常退出: %s", errMsg)
-		}
-		return nil, errors.New("内核进程启动后立即退出")
+		return nil, s.handlePrematureKernelExit(ctx, cmd, inst, waitErr)
 	case <-time.After(600 * time.Millisecond):
 		// Process is still alive — good
 	}
 
 	// Async: continue watching for later runtime exit
 	go func() { //nolint:gosec,contextcheck
-		waitErr := <-done
-		s.mu.Lock()
-		if s.activeCmd == cmd {
-			s.activeCmd = nil
-		}
-		s.mu.Unlock()
-
-		s.logMu.Lock()
-		logSnapshot := make([]string, len(s.processLogBuf))
-		copy(logSnapshot, s.processLogBuf)
-		s.logMu.Unlock()
-
-		errMsg := extractKernelError(logSnapshot)
-		if errMsg == "" && waitErr != nil {
-			errMsg = waitErr.Error()
-		}
-
-		stopTime := time.Now()
-		inst.Status = clash.KernelInstanceStatusStopped
-		inst.PID = nil
-		inst.LastError = errMsg
-		inst.LastStoppedAt = &stopTime
-		_ = s.kernelInstanceRepo.Upsert(context.Background(), inst)
+		s.recordKernelExit(cmd, inst, <-done)
 	}()
 
 	return inst, nil
+}
+
+// handlePrematureKernelExit 处理内核在启动存活探测窗口（600ms）内提前退出的情况：
+// 摘除活跃进程登记、从日志汇总错误、把 stopped 状态写回实例，并返回对应错误。
+func (s *Service) handlePrematureKernelExit(ctx context.Context, cmd *exec.Cmd, inst *clash.KernelInstance, waitErr error) error {
+	s.detachActiveCmd(cmd)
+
+	errMsg := kernelExitError(s.snapshotProcessLog(), waitErr)
+	markKernelStopped(inst, errMsg)
+	if upsertErr := s.kernelInstanceRepo.Upsert(ctx, inst); upsertErr != nil {
+		return fmt.Errorf("内核启动后异常退出: %s (且状态写回失败: %v)", errMsg, upsertErr)
+	}
+
+	if errMsg != "" {
+		return fmt.Errorf("内核启动后异常退出: %s", errMsg)
+	}
+	return errors.New("内核进程启动后立即退出")
+}
+
+// recordKernelExit 在内核运行期退出后做收尾：摘除活跃进程登记、写回 stopped 状态。
+// 用后台 context 写库：发起启动的请求 ctx 此时早已结束。
+func (s *Service) recordKernelExit(cmd *exec.Cmd, inst *clash.KernelInstance, waitErr error) {
+	s.detachActiveCmd(cmd)
+	markKernelStopped(inst, kernelExitError(s.snapshotProcessLog(), waitErr))
+	_ = s.kernelInstanceRepo.Upsert(context.Background(), inst)
+}
+
+// detachActiveCmd 清除对指定进程的活跃登记（仅当登记的仍是该进程）。
+func (s *Service) detachActiveCmd(cmd *exec.Cmd) {
+	s.mu.Lock()
+	if s.activeCmd == cmd {
+		s.activeCmd = nil
+	}
+	s.mu.Unlock()
+}
+
+// snapshotProcessLog 返回当前进程日志缓冲区的副本。
+func (s *Service) snapshotProcessLog() []string {
+	s.logMu.Lock()
+	defer s.logMu.Unlock()
+	snapshot := make([]string, len(s.processLogBuf))
+	copy(snapshot, s.processLogBuf)
+	return snapshot
+}
+
+// kernelExitError 从进程日志提取内核错误；提取不到时退回 cmd.Wait 返回的错误。
+func kernelExitError(logSnapshot []string, waitErr error) string {
+	errMsg := extractKernelError(logSnapshot)
+	if errMsg == "" && waitErr != nil {
+		errMsg = waitErr.Error()
+	}
+	return errMsg
+}
+
+// markKernelStopped 把实例标记为已停止并记录退出原因。
+func markKernelStopped(inst *clash.KernelInstance, errMsg string) {
+	stopTime := time.Now()
+	inst.Status = clash.KernelInstanceStatusStopped
+	inst.PID = nil
+	inst.LastError = errMsg
+	inst.LastStoppedAt = &stopTime
 }
 
 func (s *Service) StopKernel(ctx context.Context, kernelType string) error {

@@ -60,8 +60,7 @@ import { cn } from '@/shared/lib/cn';
 /** Same-origin Clash API proxy; AdminAuth cookie + reverse proxy inject mihomo secret. */
 function zashboardHref(): string {
   const { protocol, hostname, port } = window.location;
-  const resolvedPort =
-    port || (protocol === 'https:' ? '443' : '80');
+  const resolvedPort = port || (protocol === 'https:' ? '443' : '80');
   const params = new URLSearchParams({
     hostname,
     port: resolvedPort,

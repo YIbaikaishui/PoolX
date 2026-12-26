@@ -17,6 +17,9 @@ type MihomoRenderInput struct {
 	Nodes   []*clash.ProxyNode
 }
 
+// fieldProxies 是渲染产物中节点列表的 YAML 键名，端口片段/聚合配置/订阅导出共用。
+const fieldProxies = "proxies"
+
 type RenderResult struct {
 	KernelType string `json:"kernel_type"`
 	Checksum   string `json:"checksum"`
@@ -67,7 +70,7 @@ func RenderMihomoConfig(input MihomoRenderInput) (*RenderResult, error) {
 			"load_balance_lazy":        proxySettings.LoadBalanceLazy,
 			"load_balance_disable_udp": proxySettings.LoadBalanceDisableUDP,
 		},
-		"proxies": proxies,
+		fieldProxies: proxies,
 		"proxy-groups": []map[string]any{
 			buildStrategyGroup(input.Profile, proxySettings, groupName, proxyNames),
 		},
@@ -129,9 +132,9 @@ func buildListenerName(profileName string, kind string, port int) string {
 
 func buildStrategyGroup(_ clash.PortProfile, proxySettings clash.PortProfileProxySettings, groupName string, proxyNames []string) map[string]any {
 	result := map[string]any{
-		"name":    groupName,
-		"type":    normalizeStrategyType(proxySettings.StrategyType),
-		"proxies": proxyNames,
+		"name":       groupName,
+		"type":       normalizeStrategyType(proxySettings.StrategyType),
+		fieldProxies: proxyNames,
 	}
 
 	strategyType := normalizeStrategyType(proxySettings.StrategyType)

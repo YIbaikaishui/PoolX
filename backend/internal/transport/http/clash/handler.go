@@ -777,7 +777,7 @@ func (h *Handler) ProxyZashboardClash(c *gin.Context) {
 			req.URL.RawQuery = query.Encode()
 		}
 	}
-	proxy.ErrorHandler = func(w http.ResponseWriter, _ *http.Request, _ error) {
+	proxy.ErrorHandler = func(_ http.ResponseWriter, _ *http.Request, _ error) {
 		response.Error(c, http.StatusBadGateway, "upstreamUnavailable", "连接 Clash 控制接口失败")
 	}
 

@@ -38,7 +38,15 @@ import {
   type ProxyNode,
   type RenderResult,
 } from '@/shared/api/clash';
-import { Plus, Edit3, Trash2, Eye, Settings, ChevronDown, Download } from 'lucide-react';
+import {
+  Plus,
+  Edit3,
+  Trash2,
+  Eye,
+  Settings,
+  ChevronDown,
+  Download,
+} from 'lucide-react';
 import { ConfirmDialog } from '@/shared/components/confirm-dialog';
 
 export function PortProfilesPage() {
@@ -427,7 +435,12 @@ export function PortProfilesPage() {
                 <Select
                   value={strategyType}
                   onValueChange={(
-                    val: 'select' | 'url-test' | 'fallback' | 'load-balance' | 'rotation',
+                    val:
+                      | 'select'
+                      | 'url-test'
+                      | 'fallback'
+                      | 'load-balance'
+                      | 'rotation',
                   ) => setStrategyType(val)}
                 >
                   <SelectTrigger className='mt-1'>
@@ -452,7 +465,8 @@ export function PortProfilesPage() {
               </div>
             </div>
 
-            {(strategyType === 'load-balance' || strategyType === 'rotation') && (
+            {(strategyType === 'load-balance' ||
+              strategyType === 'rotation') && (
               <div className='space-y-1.5 bg-muted/40 p-3 rounded-lg border'>
                 {strategyType === 'load-balance' && (
                   <>
@@ -461,9 +475,9 @@ export function PortProfilesPage() {
                     </label>
                     <Select
                       value={loadBalanceStrategy}
-                      onValueChange={(val: 'consistent-hashing' | 'round-robin') =>
-                        setLoadBalanceStrategy(val)
-                      }
+                      onValueChange={(
+                        val: 'consistent-hashing' | 'round-robin',
+                      ) => setLoadBalanceStrategy(val)}
                     >
                       <SelectTrigger className='h-8 text-xs bg-background'>
                         <SelectValue />

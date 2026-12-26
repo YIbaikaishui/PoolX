@@ -246,7 +246,9 @@ func terminateProcess(cmd *exec.Cmd, waitCh <-chan error) {
 	}
 	_ = cmd.Process.Kill()
 	select {
-	case <-waitCh:
+	case waitErr := <-waitCh:
+		// 进程刚被 Kill，Wait 返回的退出错误无需处理，这里只需要等到 Wait 结束。
+		_ = waitErr
 	case <-time.After(2 * time.Second):
 	}
 }

@@ -158,7 +158,7 @@ func DownloadAndInstallMihomoBinary(ctx context.Context, installPath string) (*I
 		}
 		if !strings.EqualFold(got, expectedSum) {
 			_ = os.Remove(tempPath)
-			return nil, fmt.Errorf("Mihomo 二进制校验失败: 期望 %s 实际 %s", expectedSum, got)
+			return nil, fmt.Errorf("mihomo 二进制校验失败: 期望 %s 实际 %s", expectedSum, got)
 		}
 	}
 
@@ -372,7 +372,7 @@ var errPathEscapesDataDir = errors.New("路径必须位于 data 目录内")
 // ValidateDataPath ensures a client-supplied runtime path is confined to the
 // project's data directory. It returns the cleaned, absolute path.
 func ValidateDataPath(target string) (string, error) {
-	return validateProjectSubdir(target, filepath.Join("data"))
+	return validateProjectSubdir(target, "data")
 }
 
 // ValidateDataCorePath ensures a client-supplied install/exec path is confined

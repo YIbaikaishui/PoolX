@@ -18,10 +18,12 @@ var MihomoHTTPClient = &http.Client{
 
 // StartMihomoProcess launches a long-running mihomo kernel.
 //
-// IMPORTANT: the process must NOT be bound to the caller's context via
-// exec.CommandContext. HTTP handlers pass a request-scoped context that is
-// cancelled when the Timeout middleware returns; binding the kernel to that
-// context would kill mihomo immediately after "start" succeeds.
+// IMPORTANT: the process must NOT be bound to the caller's cancellable context.
+// HTTP handlers pass a request-scoped context that is cancelled when the
+// Timeout middleware returns; binding the kernel to that context directly would
+// kill mihomo immediately after "start" succeeds. We therefore hand
+// exec.CommandContext a context.WithoutCancel(ctx): it keeps the caller's
+// values but is never cancelled when the caller's ctx is.
 //
 // ctx is only checked before Start (cancel-before-launch). After Start returns,
 // process lifetime is owned by the caller (StopKernel / restart / OS).
@@ -42,8 +44,10 @@ func StartMihomoProcess(ctx context.Context, binaryPath string, workDir string, 
 	if err != nil {
 		return nil, fmt.Errorf("resolve mihomo config path: %w", err)
 	}
-	// Use exec.Command (not CommandContext) so the kernel outlives the request.
-	cmd := exec.Command(binaryPath, "-d", resolvedWorkDir, "-f", resolvedConfigPath) //nolint:gosec
+	// CommandContext with WithoutCancel: the derived context is never cancelled
+	// when the caller's ctx is cancelled (or times out), so the kernel process
+	// outlives the request exactly like a plain exec.Command would.
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), binaryPath, "-d", resolvedWorkDir, "-f", resolvedConfigPath) //nolint:gosec
 	cmd.Dir = resolvedWorkDir
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
