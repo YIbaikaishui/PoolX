@@ -15,3 +15,8 @@ exit_code=0
 $ pnpm exec eslint . --max-warnings 0
 <stdout+stderr: 0 bytes>
 exit_code=0
+
+## 3) AFTER follow-up — 节点池协议数量自动刷新修复（frontend/src/features/clash/nodes/node-pool-page.tsx）
+$ pnpm exec eslint . --max-warnings 0
+<stdout+stderr: 0 bytes>
+exit_code=0

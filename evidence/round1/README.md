@@ -44,3 +44,13 @@
      未测速节点始终排在最后，同延迟按 ID 倒序稳定排序。
    - 等价 API：`GET /api/v1/admin/clash/nodes?type=ss&sort=latency_asc`、
      `GET /api/v1/admin/clash/nodes/protocols`；未知 `sort` 值回落默认 `id desc`。
+
+## Follow-up：节点池协议数量自动刷新
+
+- 修复：节点池页在测速完成、删除（单个/批量）后调用 `refreshAll()`（并行重拉节点列表与
+  `/nodes/protocols`）；批量启停与右上刷新按钮同样重拉协议统计；若当前筛选的协议已无节点则回落到「全部协议」。
+  从配置源页导入节点后返回节点池页会重新挂载并重新拉取协议统计。
+- `frontend-build.txt` 已用该修复后的 `pnpm build` 输出覆盖（exit_code=0）。
+- `followup-backend-related-tests.txt`：`go test ./internal/infra/clash/runtimeconfig/ ./internal/application/clash/ ./internal/transport/http/clash/ -count=1 -v`（exit_code=0）
+- `followup-backend-test-all.txt`：`go test ./... -count=1`（20 个包 ok，无 cached，exit_code=0）
+- `frontend-lint.txt` 追加第 3 节：修复后 eslint 仍为 0 输出、exit_code=0。

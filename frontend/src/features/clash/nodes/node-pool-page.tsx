@@ -96,9 +96,18 @@ export function NodePoolPage() {
       const res = await listNodeProtocols();
       if (isIgnored()) return;
       setProtocols(res.items);
+      // 当前筛选的协议如果已经没有节点了（例如删光了该协议的节点），回落到全部协议
+      setProtocol((prev) =>
+        prev && !res.items.some((item) => item.type === prev) ? '' : prev,
+      );
     } catch (err) {
       console.error('Failed to load protocol stats:', err);
     }
+  };
+
+  // 节点发生增删/测速后，除了刷新当前页列表，也要重新拉协议统计
+  const refreshAll = async () => {
+    await Promise.all([fetchNodes(), fetchProtocols()]);
   };
 
   useEffect(() => {
@@ -147,7 +156,7 @@ export function NodePoolPage() {
       setTesting(true);
       const res = await testProxyNodes(idsToTest);
       setTestResults(res.results);
-      await fetchNodes();
+      await refreshAll();
       toast.success(`节点测速完成，共完成 ${res.results.length} 个节点测速`);
     } catch (err) {
       toast.error(
@@ -163,7 +172,7 @@ export function NodePoolPage() {
     try {
       await toggleProxyNodesBatch(selectedIds, enabled);
       setSelectedIds([]);
-      await fetchNodes();
+      await refreshAll();
       toast.success(`批量更新 ${selectedIds.length} 个节点状态成功`);
     } catch (err) {
       toast.error(
@@ -200,7 +209,7 @@ export function NodePoolPage() {
         await deleteProxyNode(deleteConfirmState.id);
         toast.success('删除节点成功');
       }
-      await fetchNodes();
+      await refreshAll();
       setDeleteConfirmState({ open: false, type: 'single' });
     } catch (err) {
       toast.error(
@@ -312,7 +321,7 @@ export function NodePoolPage() {
             <SelectItem value='latency_desc'>延迟从高到低</SelectItem>
           </SelectContent>
         </Select>
-        <Button onClick={fetchNodes} variant='ghost' size='icon'>
+        <Button onClick={refreshAll} variant='ghost' size='icon'>
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </Button>
       </div>
