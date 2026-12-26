@@ -8,7 +8,7 @@
 
 # PoolX
 
-基于 Gin 和 React 的 Mihomo 代理池面板，从 [Grok2API](https://github.com/Chenyme/Grok2API) 的管理端骨架和 Foam 脚手架二开而来。原版能管节点、组池、起端口；PoolX 在此基础上补了真正影响抓取出网的部分：默认的轮换策略 `rotation`、代理池一键导出订阅 YAML、节点池按协议筛选与按延迟排序，以及 Windows 下能稳定跑通的测试。改动集中在轮换策略、操作效率和工程稳定性，没有动转发路径，吞吐上限仍由节点和 Mihomo 内核决定。
+基于 Gin 和 React 的 Mihomo 代理池面板，从 [Grok2API](https://github.com/Chenyme/Grok2API) 的管理端骨架和 Foam 脚手架二开而来。原版能管节点、组池、起端口；PoolX 在此基础上补了真正影响抓取出网的部分：默认的轮换策略 `rotation`、代理池一键导出订阅 YAML、节点池按协议筛选与按延迟排序，以及 Windows 下能稳定跑通的测试。改动集中在轮换策略、操作效率和工程稳定性，没有动转发路径，吞吐上限仍由节点和 Mihomo 内核决定。更适合自建爬虫、多出口代理池、自动化采集这类要批量维护节点、又得持续换出口的场景。`rotation` 是连接级轮询，走短连接或关掉 keep-alive，更容易每次请求都换一个 IP。
 
 </div>
 

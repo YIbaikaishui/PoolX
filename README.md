@@ -8,7 +8,7 @@
 
 # PoolX
 
-A Mihomo proxy-pool panel built with Gin and React, forked from the admin skeleton of [Grok2API](https://github.com/Chenyme/Grok2API) and the Foam scaffold. Upstream gives you nodes, pools and listeners; PoolX adds the parts that matter when you actually scrape through it: a `rotation` strategy that new port profiles use by default, one-click export of a pool as a subscription YAML, protocol filtering and latency sorting for the node pool, and a test suite that runs clean on Windows. The work went into rotation, day-to-day handling and engineering hygiene. The forwarding path is untouched, so throughput is still bounded by your nodes and the Mihomo core.
+A Mihomo proxy-pool panel built with Gin and React, forked from the admin skeleton of [Grok2API](https://github.com/Chenyme/Grok2API) and the Foam scaffold. Upstream gives you nodes, pools and listeners; PoolX adds the parts that matter when you actually scrape through it: a `rotation` strategy that new port profiles use by default, one-click export of a pool as a subscription YAML, protocol filtering and latency sorting for the node pool, and a test suite that runs clean on Windows. The work went into rotation, day-to-day handling and engineering hygiene. The forwarding path is untouched, so throughput is still bounded by your nodes and the Mihomo core. A better fit for self-hosted scrapers, multi-exit proxy pools and automated collection — work that maintains nodes in bulk and keeps switching egress. `rotation` rotates per connection, so short-lived connections or disabling keep-alive make it easier to get a new IP on each request.
 
 </div>
 
