@@ -1,0 +1,17 @@
+# Frontend lint evidence
+# Command: cd frontend && pnpm exec eslint . --max-warnings 0
+# Note: eslint wrote nothing to stdout/stderr in either run (0 errors, 0 warnings),
+#       so the "raw output" below is the captured empty output plus the real exit code.
+
+## 1) BASELINE — master @ 167c253 (before any change on feat/polish-round1)
+# Reproduced by temporarily restoring master's version of the two frontend files
+# touched by Task A (frontend/src/shared/api/clash.ts,
+# frontend/src/features/clash/port-profiles/port-profiles-page.tsx) and running eslint.
+$ pnpm exec eslint . --max-warnings 0
+<stdout+stderr: 0 bytes>
+exit_code=0
+
+## 2) AFTER — feat/polish-round1 @ 6a34348 (Tasks A + C applied)
+$ pnpm exec eslint . --max-warnings 0
+<stdout+stderr: 0 bytes>
+exit_code=0

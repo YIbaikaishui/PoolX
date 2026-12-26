@@ -1,0 +1,33 @@
+?   	github.com/Rain-kl/Foam/backend/cmd/foam	[no test files]
+?   	github.com/Rain-kl/Foam/backend/docs	[no test files]
+?   	github.com/Rain-kl/Foam/backend/internal/app	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/application/adminauth	20.172s
+ok  	github.com/Rain-kl/Foam/backend/internal/application/clash	14.230s
+ok  	github.com/Rain-kl/Foam/backend/internal/application/example	13.715s
+ok  	github.com/Rain-kl/Foam/backend/internal/application/settings	12.616s
+ok  	github.com/Rain-kl/Foam/backend/internal/buildinfo	17.851s
+ok  	github.com/Rain-kl/Foam/backend/internal/cli	17.615s
+?   	github.com/Rain-kl/Foam/backend/internal/domain/admin	[no test files]
+?   	github.com/Rain-kl/Foam/backend/internal/domain/clash	[no test files]
+?   	github.com/Rain-kl/Foam/backend/internal/domain/example	[no test files]
+?   	github.com/Rain-kl/Foam/backend/internal/domain/settings	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/clash/kernel	17.484s
+?   	github.com/Rain-kl/Foam/backend/internal/infra/clash/proxy	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/clash/runtimeconfig	12.632s
+?   	github.com/Rain-kl/Foam/backend/internal/infra/clash/sourcefetch	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/config	13.636s
+?   	github.com/Rain-kl/Foam/backend/internal/infra/observability	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/persistence/migrator	17.569s
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/persistence/relational	8.943s
+ok  	github.com/Rain-kl/Foam/backend/internal/infra/security	17.679s
+ok  	github.com/Rain-kl/Foam/backend/internal/repository	17.485s
+?   	github.com/Rain-kl/Foam/backend/internal/shared/response	[no test files]
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http	17.675s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/adminauth	12.619s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/clash	12.378s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/example	8.162s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/middleware	5.610s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/settings	4.932s
+ok  	github.com/Rain-kl/Foam/backend/internal/transport/http/system	4.900s
+?   	github.com/Rain-kl/Foam/backend/zashboard	[no test files]
+exit_code=0

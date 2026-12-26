@@ -1,0 +1,5 @@
+$ tsc -b && vite build
+src/features/clash/port-profiles/port-profiles-page.tsx(157,7): error TS2322: Type '"select" | "fallback" | "url-test" | "load-balance" | "rotation"' is not assignable to type '"select" | "fallback" | "url-test" | "load-balance"'.
+  Type '"rotation"' is not assignable to type '"select" | "fallback" | "url-test" | "load-balance"'.
+[ELIFECYCLE] Command failed with exit code 1.
+FRONTEND_RC=1
