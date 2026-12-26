@@ -411,30 +411,34 @@ export function PortProfilesPage() {
 
             {(strategyType === 'load-balance' || strategyType === 'rotation') && (
               <div className='space-y-1.5 bg-muted/40 p-3 rounded-lg border'>
-                <label className='text-xs font-semibold text-foreground'>
-                  负载均衡策略
-                </label>
-                <Select
-                  value={loadBalanceStrategy}
-                  onValueChange={(val: 'consistent-hashing' | 'round-robin') =>
-                    setLoadBalanceStrategy(val)
-                  }
-                >
-                  <SelectTrigger className='h-8 text-xs bg-background'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='consistent-hashing'>
-                      一致性哈希 (consistent-hashing)
-                    </SelectItem>
-                    <SelectItem value='round-robin'>
-                      轮询 (round-robin)
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                {strategyType === 'load-balance' && (
+                  <>
+                    <label className='text-xs font-semibold text-foreground'>
+                      负载均衡策略
+                    </label>
+                    <Select
+                      value={loadBalanceStrategy}
+                      onValueChange={(val: 'consistent-hashing' | 'round-robin') =>
+                        setLoadBalanceStrategy(val)
+                      }
+                    >
+                      <SelectTrigger className='h-8 text-xs bg-background'>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value='consistent-hashing'>
+                          一致性哈希 (consistent-hashing)
+                        </SelectItem>
+                        <SelectItem value='round-robin'>
+                          轮询 (round-robin)
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </>
+                )}
                 <p className='text-[11px] text-muted-foreground leading-normal'>
-                  {strategyType === 'rotation' 
-                    ? '轮换IP模式：每次请求都会使用不同的出口节点，确保IP轮换。'
+                  {strategyType === 'rotation'
+                    ? '轮换IP模式：后端固定渲染为 load-balance + round-robin，每次请求都会使用不同的出口节点，确保IP轮换。'
                     : '一致性哈希会尽量让相同顶级域名走同一节点，轮询会平均分配请求。'}
                 </p>
               </div>

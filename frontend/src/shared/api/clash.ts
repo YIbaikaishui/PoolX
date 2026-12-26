@@ -74,7 +74,12 @@ export interface TestNodeResult {
 }
 
 export interface PortProfileProxySettings {
-  strategy_type: 'select' | 'url-test' | 'fallback' | 'load-balance';
+  strategy_type:
+    | 'select'
+    | 'url-test'
+    | 'fallback'
+    | 'load-balance'
+    | 'rotation';
   test_url: string;
   test_interval_seconds: number;
   load_balance_strategy: 'consistent-hashing' | 'round-robin';
