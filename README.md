@@ -65,6 +65,31 @@ This project provides a clean and user-friendly UI for efficiently managing and 
 
 ---
 
+## Origin & Credits
+
+PoolX is a domain rebuild on top of two MIT-licensed projects. Both are credited in [NOTICE](./NOTICE).
+
+| Upstream | What it is | What PoolX keeps |
+| --- | --- | --- |
+| [Grok2API](https://github.com/Chenyme/Grok2API) by Chenyme | Multi-account API gateway for Grok (~7.9k stars, MIT) | Go 1.26 + Gin backend layering (`app / application / domain / infra`), the React management panel, JWT auth, settings and i18n |
+| Foam scaffold by Arctel | Go service scaffold (MIT) | `cmd/foam`, the layered config chain (`config.yaml` → `.env` → process env), Docker Compose packaging |
+
+What we deliberately reuse is the part that is expensive to get right: a panel skeleton that has already been beaten on by a large user base, one configuration chain that behaves the same in Docker and local dev, and a UI layout that stays readable when a workspace holds hundreds of nodes. The proxy-pool domain layer — node import, pool composition, port binding, Mihomo config rendering — is PoolX's own work.
+
+The earlier node-to-pool implementation built on **glider** is deprecated and archived on the `glider` branch; the current code drives the **Mihomo** core only.
+
+## How It Compares
+
+| | Free proxy-pool scrapers | Paid proxy services | PoolX |
+| --- | --- | --- | --- |
+| Where the IPs come from | Public scraped lists | Vendor allocation | Your own airport nodes / subscriptions |
+| Stability | Low, churns constantly | High | As good as the nodes you feed it |
+| Cost | Free but unreliable | Priced per GB, grows with traffic | Whatever your subscription already costs |
+| Control | Script + hand-edited config | Vendor dashboard | GUI: node test, pool composition, per-port entries |
+| Outbound shape | One rotating endpoint | One vendor endpoint | Multiple ports, each a different pool or balancing strategy |
+
+---
+
 ## Quick Start
 
 ### Docker

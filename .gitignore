@@ -45,3 +45,6 @@ Thumbs.db
 /.tmp/
 /tmp/
 /.superpowers/
+
+# local project memory (contains deployment secrets)
+PROJECT.md
