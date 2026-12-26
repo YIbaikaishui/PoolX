@@ -65,7 +65,7 @@ Client
              → infra/persistence/relational
   → 未匹配 API 之外：frontend static (SPA)
 
-API 约定（对齐 Wavelet）：
+API 约定：
 - 前缀：`/api` + `/api/v1/...`；管理端 `/api/v1/admin/...`；用户鉴权 `/api/v1/user/...`
 - 探活：`GET /api/health`（envelope）与 `/healthz`/`/readyz`（探针别名）
 - 响应体：`{ "error_msg": "", "data": T|null }`；错误用 HTTP 状态 + `error_msg`

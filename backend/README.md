@@ -1,6 +1,6 @@
-# Foam Backend
+# PoolX Backend
 
-Go backend for the Foam full-stack scaffold. Provides admin auth, example CRUD, health probes, and optional SPA hosting.
+Go backend for PoolX, built on the Foam scaffold. Provides admin auth, the clash proxy-pool domain (node import, port profiles, Mihomo runtime), example CRUD, health probes, and optional SPA hosting.
 
 ## Stack
 
@@ -38,10 +38,11 @@ From the repository root:
 make run
 ```
 
-## Endpoints (Wavelet-aligned)
+## Endpoints (envelope-aligned)
 
 - `GET /api/health` — health (envelope `{error_msg,data}`)
 - `/api/v1/user/*` — login / refresh / logout / self / change-password
+- `/api/v1/admin/clash/*` — source configs, nodes, port profiles (incl. `:id/export`), runtime and kernel control
 - `/api/v1/admin/*` — status, settings, examples (admin JWT)
 - `GET /api/v1/config/public` — public runtime map
 - `/healthz`, `/readyz` — probe aliases (Docker / k8s)

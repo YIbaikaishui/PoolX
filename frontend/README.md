@@ -1,6 +1,6 @@
-# Foam Frontend
+# PoolX Frontend
 
-Admin SPA for the Foam full-stack scaffold. Includes auth, dashboard, and UI / page templates.
+Admin SPA for PoolX (`poolx-frontend`). Includes auth, the clash proxy-pool pages, settings, and the Foam example/template pages.
 
 ## Stack
 
@@ -25,7 +25,7 @@ pnpm dev
 
 Open `http://127.0.0.1:8010`. Vite proxies `/api`, `/healthz`, `/readyz`, and `/swagger` to `http://127.0.0.1:8000`.
 
-API envelope (Wavelet-aligned): `{ "error_msg": "", "data": ... }`. Auth under `/api/v1/user/*`, admin under `/api/v1/admin/*`.
+API envelope: `{ "error_msg": "", "data": ... }`. Auth under `/api/v1/user/*`, admin under `/api/v1/admin/*`.
 
 Other backend target:
 

@@ -22,7 +22,7 @@
 
 ## 务必阅读匹配的 Skill
 
-技能目录：`.agents/skills/<name>/SKILL.md`。
+技能目录为 `.agents/skills/<name>/SKILL.md`。**本仓库目前未内置该目录**：如果你的运行环境挂载了这套 skill，按上表对照阅读；没有就按下文 `docs/` 与邻近代码的约定执行，不要因为缺 skill 停下。
 
 | Skill | 何时使用 |
 | :--- | :--- |
@@ -67,7 +67,7 @@
 - `frontend/`：React 管理端 SPA（`poolx-frontend`）。
 - `docs/`：架构与开发指南（人工维护）。
 - `docker/` · `Dockerfile` · `docker-compose.yml`：容器化（镜像内置 mihomo）。
-- `.agents/skills/`：按任务触发的技能说明。
+- `.agents/skills/`：按任务触发的技能说明（可选，本仓库未内置）。
 - `bin/` · `data/`：本地二进制、运行数据（含内核二进制 `data/core/mihomo`）。
 
 ### 后端目录 (`backend/internal/`)

@@ -13,7 +13,7 @@
 | `docs/` | 架构与开发文档（按需阅读） |
 | `backend/` | Go 服务 |
 | `frontend/` | React 管理端 |
-| `VERSION` | 版本号源（与 buildinfo 注入配合） |
+| `VERSION` | 可选：版本号文本文件，用于 `buildinfo.CurrentVersion()` 回退（仓库当前未提供，`make build` 走 git tag 或 `canary-<sha>`） |
 
 ## backend/
 

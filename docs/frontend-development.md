@@ -1,6 +1,6 @@
 # 前端开发
 
-包名（目标）：`foam-frontend`  
+包名：`poolx-frontend`  
 栈：React 19、Vite、TypeScript、Tailwind、shadcn/ui、React Router、TanStack Query、i18next
 
 ## 产品形态
@@ -20,7 +20,7 @@
 | `/clash/nodes` | 节点管理 |
 | `/clash/source-configs` | 配置来源管理 |
 | `/clash/port-profiles` | 端口配置（工作台） |
-| `/clash/runtime` | 内核运行时控制 |
+| `/clash/runtime` | 旧入口，现重定向到 `/clash/dashboard`（内核控制已并入仪表盘） |
 | `/clash/dashboard` | 运行时仪表板 |
 | `/settings` | 系统设置（真实 API） |
 
@@ -106,7 +106,7 @@ pnpm format:check
 pnpm build         # tsc + vite build → dist/
 ```
 
-**出包 / 嵌入模式**：`pnpm build` 后由 `foam` 通过 `frontend.staticPath`（默认 `./frontend/dist`）托管 SPA；访问 `server.listen`（默认 `:8000`）。开发代理与嵌入托管互不影响。
+**出包 / 嵌入模式**：`pnpm build` 后由后端二进制 `poolx` 通过 `frontend.staticPath`（默认 `./frontend/dist`）托管 SPA；访问 `server.listen`（默认 `:8000`）。开发代理与嵌入托管互不影响。
 
 ## 新增页面 checklist
 

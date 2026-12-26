@@ -1,9 +1,9 @@
-**例行检查**  
+**例行检查**
 
 <!-- 请在下面的 [ ] 中删除空格并打 x ，表示已完成相关检查 -->
 
-- [ ] 我已阅读并理解 [贡献者公约](https://github.com/Rain-kl/Wavelet/blob/main/CODE_OF_CONDUCT.md)
-- [ ] 我已阅读并同意 [贡献者许可协议 (CLA)](https://github.com/Rain-kl/Wavelet/blob/main/CLA.md)，确认我的贡献将根据项目的 Apache2.0 许可证进行许可
+- [ ] 我已阅读 `README.md` 与 `AGENTS.md` 中的说明
+- [ ] 我已确认此改动遵循 [MIT 许可证](./LICENSE)，并同意我的贡献同样以 MIT 许可证发布
 - [ ] 我知晓如果此 PR 并不做出实质性更改，或可被认为是*为了PR被合并而提交PR*的，则可能不会被合并
 
 **关联信息**
@@ -23,3 +23,7 @@ resolves #1234
 **变更原因**
 
 <!-- 请在下方简要描述此 PR 的变更原因 -->
+
+**验证方式**
+
+<!-- 请在下方说明你实际跑了什么（如 make code-check、go test ./...、pnpm build），并贴出关键输出 -->

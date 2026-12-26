@@ -1,178 +1,204 @@
-<img src="assets/readme/hero.svg" width="100%" alt="PoolX: Clash/Mihomo nodes organized into reusable proxy pools">
+<img src="assets/readme/hero.svg" width="100%" alt="PoolX：把 Clash/Mihomo 节点组织成可复用的代理池">
 
 <p align="right">
-  <a href="./README.zh-CN.md">中文</a>
+  <a href="./README.en.md">English</a>
 </p>
 
 <div align="center">
 
 # PoolX
 
-A Mihomo proxy-pool panel built with Gin and React, forked from the admin skeleton of [Grok2API](https://github.com/Chenyme/Grok2API) and the Foam scaffold. Upstream gives you nodes, pools and listeners; PoolX adds the parts that matter when you actually scrape through it: a `rotation` strategy that new port profiles use by default, one-click export of a pool as a subscription YAML, protocol filtering and latency sorting for the node pool, and a test suite that runs clean on Windows. The work went into rotation, day-to-day handling and engineering hygiene. The forwarding path is untouched, so throughput is still bounded by your nodes and the Mihomo core. A better fit for self-hosted scrapers, multi-exit proxy pools and automated collection — work that maintains nodes in bulk and keeps switching egress. `rotation` rotates per connection, so short-lived connections or disabling keep-alive make it easier to get a new IP on each request.
+自托管的 Clash/Mihomo 代理池控制面板，把节点整理成可复用的池。
+
+<a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3DA639.svg"></a>
+<img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-00ADD8.svg?logo=go&logoColor=white">
+<img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=white">
+<img alt="Core: Mihomo" src="https://img.shields.io/badge/core-Mihomo-D97757.svg">
+
+从订阅或配置文件导入节点，组成节点池，把池绑定到监听端口并选定策略，后端负责渲染 Mihomo 运行配置、管理内核进程。
+
+这个二开版的改动集中在真正影响抓取出网的部分：新建端口配置默认使用轮换策略 `rotation`、代理池一键导出订阅 YAML、节点池按协议筛选与按延迟排序，以及 Windows 下能稳定跑通的测试。转发路径没有动，吞吐上限仍由节点和 Mihomo 内核决定。适合自建爬虫、多出口代理池、自动化采集这类要批量维护节点、又得持续换出口的场景。
 
 </div>
 
-What PoolX adds on top of upstream:
+相比原版，具体多了这些：
 
-- **`rotation`, a per-connection rotating strategy and the new default.** It renders as `load-balance` with `strategy: round-robin`, so each new connection moves to the next node in the pool. Upstream defaulted to `select` (a pinned exit), and its `load-balance` defaulted to `consistent-hashing` (same domain, same node every time). Rotating egress IPs meant knowing how to combine those yourself; now it is one option.
-- **One-click export of a pool as a subscription YAML.** Renders the nodes bound to a port profile into a standalone Clash/Mihomo file you can import into a phone or desktop client, no hand-written subscription needed.
-- **Protocol filter and latency sort on the node pool.** Both run in the database, so totals and pagination stay correct, and untested nodes always land last.
-- **Tests and local dev that hold up on Windows.** Test helpers now close the SQLite handle before `t.TempDir()` cleanup; the 14 cases that used to fail on Windows pass again.
+- **`rotation` 轮换策略，新建端口配置默认就用它**。渲染为 `load-balance` + `strategy: round-robin`，每个新连接按顺序轮到池里的下一个节点。原版默认 `select`（固定出口），而 `load-balance` 默认是 `consistent-hashing`（同一域名一直走同一节点），想轮换 IP 得自己拼；现在选 `rotation` 即可。
+- **代理池一键导出订阅 YAML**。把端口配置绑定的节点导出成独立的 Clash/Mihomo 配置，直接导入手机或桌面客户端，不用手写订阅文件。
+- **节点池按协议筛选、按延迟排序**。筛选和排序在数据库里做，分页和总数都准确，未测速的节点排在最后。
+- **Windows 下测试与本地开发更稳**。测试清理临时目录前先用 `t.Cleanup` 关闭 SQLite 连接；此前 Windows 上有 14 个用例在 TempDir 清理阶段失败，现在整套 `go test ./...` 在 Windows 上通过。
 
 > [!NOTE]
-> The earlier node-to-pool approach based on glider is deprecated and archived on the `glider` branch. The current code drives the Mihomo core only.
+> 早期基于 glider 的节点转代理池方案已在上游弃用，存档在**上游项目**的 `glider` 分支。本仓库只有 Mihomo 内核这一条路径，没有 `glider` 分支。
 
 > [!WARNING]
-> This project is a proxy-pool control panel only. It does not provide nodes or a way to obtain them. It is intended for learning, research and technical exchange; any illegal use is prohibited.
+> 本项目只是代理池控制面，不提供节点，也不提供获取节点的方法。仅供学习、研究与技术交流，禁止用于非法用途。
 
 > [!WARNING]
-> After logging in with the bootstrap admin account for the first time, change the default password immediately.
+> 用初始管理员账号首次登录后，请立刻改掉这个密码。它来自 `bootstrapAdmin.password`（YAML）或 `FOAM_BOOTSTRAP_ADMIN_PASSWORD`（环境变量），不要沿用首次启动时的值。
 
-## How It Works
+## 工作方式
 
-Mihomo can already do rotation and fallback on its own. The tedious part is upkeep: adding nodes, changing strategies, rewriting YAML, restarting the core, and remembering which port maps to which pool. PoolX moves that into the browser:
+Mihomo 本身就能配出轮换、回退这些策略，麻烦的是日常维护：加节点、改策略、重写 YAML、重启内核、记住哪个端口对应哪个池。PoolX 把这些搬到了网页里：
 
 ```
-subscription / config file → node pool → port profile (nodes + strategy) → rendered mihomo config → local listeners
+订阅 / 配置文件 → 节点池 → 端口配置（节点 + 策略）→ 渲染 mihomo 运行配置 → 本地监听端口
 ```
 
-Import nodes, tick the ones you want into a pool, then create a port profile. Each profile listens on mixed / socks / http ports and binds one set of nodes and one strategy. On save the backend re-renders the runtime config and reloads the core. If a config and the core binary are both in place at startup, the core is started in the background.
+导入节点后按需勾选组成池。每个端口配置可以监听 mixed / socks / http 端口，绑定一组节点和一种策略。保存配置本身不会重启内核；到「仪表盘」点一次「重载」，后端就会重新渲染运行配置并让内核加载（内核没在运行时，「重载」会直接把它拉起来）。应用启动时，如果配置和内核二进制都就绪，内核会在后台自动拉起。
 
-## What PoolX Changes vs. Upstream
+## 相比原版改了什么
 
-Upstream provides the admin skeleton, JWT auth, settings and the Foam scaffold. Everything below is PoolX's own work and maps to code in this repository.
+直接上游是 [Rain-kl/PoolX](https://github.com/Rain-kl/PoolX)（MIT），本仓库从它的代码树复制后在此分叉。原版给的是管理端骨架、登录鉴权、设置和 Foam 脚手架。下面这些是本仓库自己做的，每条都能在代码里对上。
 
-### rotation: the default rotating strategy
+### rotation：默认的轮换策略
 
-The strategy enum gains `rotation` (`PortProfileStrategyRotation`). In the renderer it takes its own branch: whatever `load_balance_strategy` is stored on the profile, it emits `load-balance` with `strategy: round-robin`. The health-check `url` and `interval` come from the profile's test URL and interval (default `https://cp.cloudflare.com/generate_204`, 300s).
+端口配置的策略枚举新增了 `rotation`（`PortProfileStrategyRotation`）。渲染器里它走单独的分支，不管配置里存的 `load_balance_strategy` 是什么，一律输出 `load-balance` + `strategy: round-robin`；健康检查的 `url` 和 `interval` 沿用测速地址和间隔（默认 `https://cp.cloudflare.com/generate_204`、300 秒）。
 
-| Strategy | Rendered proxy group |
+| 策略 | 渲染出的代理组 |
 | --- | --- |
-| `rotation` | `type: load-balance`, `strategy: round-robin`, with `url` / `interval` |
-| `load-balance` | `type: load-balance`, `strategy` is `consistent-hashing` (default) or `round-robin`, optional `lazy` / `disable-udp` |
-| `url-test` / `fallback` | Same type name, with `url` / `interval` |
-| `select` | `type: select`; unknown values fall back here too |
+| `rotation` | `type: load-balance`，`strategy: round-robin`，带 `url` / `interval` |
+| `load-balance` | `type: load-balance`，`strategy` 取 `consistent-hashing`（默认）或 `round-robin`，可选 `lazy`、`disable-udp` |
+| `url-test` / `fallback` | 同名类型，带 `url` / `interval` |
+| `select` | `type: select`，未知值也回落到这里 |
 
-The `rotation` branch does not emit `lazy` or `disable-udp`. If you need those switches, use `load-balance` and pick `round-robin` yourself.
+`rotation` 分支不输出 `lazy` 和 `disable-udp`，需要这两个开关就用 `load-balance` 并自己选 `round-robin`。
 
-In Mihomo, `load-balance` with `round-robin` rotates per connection: each new connection goes to the next node in the list. Most scrapers open one short connection per request, so in practice that is one exit IP per request. Long-lived connections — keep-alive reuse, HTTP/2 multiplexing, tunnels — stay on the same node. That is up to the protocol and the core, not something the panel controls.
+Mihomo 的 `load-balance` 在 `round-robin` 下是**按连接**轮询：每条新连接轮到节点列表里的下一个节点。抓取脚本大多是一次请求一条短连接，体感上就是一个请求换一个出口 IP。keep-alive 复用、HTTP/2 多路复用和隧道类的长连接会一直留在同一个节点上，这由协议和内核决定，面板控制不了。
 
-New port profiles default to `rotation` in both the backend (`DefaultPortProfileProxySettings`) and the create form, and the default `load_balance_strategy` changed from `consistent-hashing` to `round-robin`. When `rotation` is selected the form hides the load-balance strategy dropdown and shows a one-line note instead, so there is no control that looks active but gets ignored. The frontend `strategy_type` union now includes `rotation` as well.
+新建端口配置时，后端默认值（`DefaultPortProfileProxySettings`）和前端创建表单的默认策略都是 `rotation`，`load_balance_strategy` 的默认值也从 `consistent-hashing` 改成了 `round-robin`。表单里选中 `rotation` 时不显示「负载均衡策略」下拉，只留一行说明，避免出现选了却不生效的选项。前端的 `strategy_type` 联合类型也补上了 `rotation`，与后端对齐。
 
-### Export a pool as a subscription YAML
+### 导出订阅 YAML
 
-Endpoint: `GET /api/v1/admin/clash/port-profiles/:id/export`, with an "Export" button on each workspace card. The output is a standalone Clash/Mihomo config with three sections:
+接口 `GET /api/v1/admin/clash/port-profiles/:id/export`，工作台卡片上有「导出订阅」按钮。导出的是独立的 Clash/Mihomo 配置，只有三块：
 
-- `proxies` — the nodes bound to the profile, metadata expanded as-is, duplicate names de-duplicated with a suffix
-- `proxy-groups` — one group built by the same renderer the runtime config uses, so `rotation` exports as `load-balance` + `round-robin`
-- `rules` — a single `MATCH,<group>`
+- `proxies`：端口配置绑定的节点，元数据原样展开，重名节点自动加后缀去重
+- `proxy-groups`：一个代理组，和运行配置共用同一套渲染逻辑，所以 `rotation` 导出后同样是 `load-balance` + `round-robin`
+- `rules`：一条 `MATCH,<组名>`
 
-There are no `listeners`, `external-controller` or `secret` fields; those belong to the panel's runtime. The endpoint is read-only: it does not write runtime config or touch the running core. Besides the YAML text, the response carries `filename` (profile name with unsafe characters stripped, plus `.yaml`), `group_name`, `strategy_type` (the rendered type, so `rotation` shows up as `load-balance`), `proxy_count`, and a SHA-256 `checksum` of the YAML.
+输出不含 `listeners`、`external-controller`、`secret` 这些面板侧的运行时字段。接口只读，不写运行配置，也不碰正在运行的内核。返回体里除了 YAML 文本，还有 `filename`（配置名清洗掉非法字符后加 `.yaml`）、`group_name`、`strategy_type`（渲染后的实际类型，`rotation` 会显示为 `load-balance`）、`proxy_count`，以及 YAML 内容的 SHA-256 `checksum`。
 
-### Node pool filter and sort
+### 节点池筛选与排序
 
-`GET /api/v1/admin/clash/nodes` takes two new query parameters: `type` filters by protocol, `sort` accepts `latency_asc` or `latency_desc`. A new `GET /api/v1/admin/clash/nodes/protocols` returns node counts per protocol, highest count first.
+`GET /api/v1/admin/clash/nodes` 新增两个查询参数：`type` 按协议过滤，`sort` 取 `latency_asc` 或 `latency_desc`。另外新增 `GET /api/v1/admin/clash/nodes/protocols`，返回各协议的节点数（按数量倒序）。
 
-Sorting happens in SQL:
+排序在数据库里完成：
 
 ```sql
 CASE WHEN last_latency_ms IS NULL THEN 1 ELSE 0 END, last_latency_ms ASC, id DESC
 ```
 
-Untested nodes sort last in both directions, ties break by newest ID, and an unknown `sort` falls back to the original `id desc`. The node pool page gets two matching dropdowns: protocol with counts, and latency order. After testing, deleting, batch toggling or refreshing, the list and protocol counts reload in parallel; if the selected protocol has no nodes left, the filter drops back to all protocols. Existing fields, default order and the response envelope are unchanged.
+未测速的节点不分升降序都排在最后，延迟相同按 ID 倒序，未知的 `sort` 回落到原来的 `id desc`。节点池页面对应两个下拉：带数量的协议筛选和延迟排序。测速、删除、批量启停和刷新之后，列表与协议统计并行重拉；当前筛选的协议已经没有节点时自动切回「全部协议」。原有字段、默认排序和响应格式都没变。
 
-### Windows tests and engineering hygiene
+### Windows 测试与工程稳定性
 
-- Test helpers now close the SQLite connection via `t.Cleanup` before `t.TempDir()` removes the directory. On Windows, 14 cases passed their assertions but failed during temp-dir cleanup because `test.db` was still open. The fix is in the resource lifecycle, not in skipping tests.
-- Went through the golangci-lint findings: split the long `StartKernel` into helpers, checked previously ignored errors, and launched the core with `exec.CommandContext(context.WithoutCancel(ctx))` so the process outlives the request while still keeping request context values. Formatting is gofmt and biome.
-- The local gate is `make code-check`: golangci-lint, `tsc -b` and `eslint --max-warnings 0`.
-- Removed GitHub Actions workflows the release process does not use; lint and typecheck run locally.
+- 测试辅助函数改用 `t.Cleanup` 在 `t.TempDir()` 删除目录之前关闭 SQLite 连接。此前 Windows 上有 14 个用例断言全过，却在清理临时目录时因 `test.db` 句柄被占用而失败；修的是资源生命周期，没有跳过用例。
+- 过了一遍 golangci-lint：拆分过长的 `StartKernel`，补上被忽略的错误检查，内核改用 `exec.CommandContext(context.WithoutCancel(ctx))` 启动，让进程生命周期不跟请求走、同时保留请求上下文里的值。格式统一交给 gofmt 和 biome。
+- 本地门禁 `make code-check` 跑 golangci-lint、`tsc -b` 和 `eslint --max-warnings 0`。
+- 移除了当前发布流程用不到的 GitHub Actions 工作流，lint 和类型检查都在本地跑。
 
-## Features
+## 功能
 
-- Import nodes from subscription URLs or config files, with batch latency testing
-- Node pool: filter by protocol, sort by latency, batch enable/disable, delete, reuse across workspaces
-- Port profiles (workspaces): each listens on mixed / socks / http ports with its own nodes and strategy
-- Strategies: `rotation`, `select`, `url-test`, `fallback`, `load-balance`
-- One-click export of a pool as a subscription YAML
-- Built-in zashboard at `/zashboard/` on the same origin; the backend proxies the clash API and injects the controller secret
-- Login and auth, system settings, English and Chinese UI
-- Auto-starts the Mihomo core in the background on launch when config and binary are ready
+- 订阅 URL / 配置文件导入节点，批量测速
+- 节点池：按协议筛选、按延迟排序、批量启停、删除、跨工作台复用
+- 端口配置（工作台）：每个配置监听 mixed / socks / http 端口，绑定自己的节点和策略
+- 策略：`rotation`、`select`、`url-test`、`fallback`、`load-balance`
+- 一键导出订阅 YAML
+- 内核控制：校验已装版本、从 GitHub 下载最新 Mihomo（发布方提供了 SHA-256 时会校验）或上传自有二进制；启动 / 停止 / 重载 / 查看日志
+- 内置 zashboard，经同源 `/zashboard/` 访问，后端反代 clash API 并注入 controller secret
+- 管理员登录（JWT + refresh cookie）、可热更新的系统设置
+- 界面支持中英文切换：登录页和通用交互已接入 i18n；侧栏导航、设置页与代理池业务页目前仍是中文文案
+- 配置与内核二进制就绪时，启动后台自动拉起 Mihomo
 
-## Typical Use Cases
+## 适用场景
 
-- Scraping and crawling jobs that need rotating egress IPs or automatic failover
-- A fixed local proxy endpoint for an automation platform
-- Different ports and node pools for different target sites
-- Turning an existing airport subscription into several reusable pools, and sharing them with other devices
+- 爬虫、采集服务需要轮换出口 IP，或节点故障时自动回退
+- 给自动化平台提供一个固定的本地代理入口
+- 不同目标站点用不同端口和节点池
+- 把已有的机场订阅整理成多个可复用的池，同时分享给其他设备
 
-## Origin & Credits
+## 来源与致谢
 
-PoolX is built on two MIT-licensed projects, credited in [NOTICE](./NOTICE).
+本仓库从 [Rain-kl/PoolX](https://github.com/Rain-kl/PoolX)（MIT，Copyright © 2026 Arctel）复制而来；该项目又源自 Chenyme 的 [Grok2API](https://github.com/Chenyme/Grok2API) 管理端骨架和 [Foam](https://github.com/Rain-kl/Foam) 脚手架。署名见 [NOTICE](./NOTICE)。
 
-| Upstream | What it is | What PoolX keeps |
+| 上游 | 是什么 | 本仓库沿用了什么 |
 | --- | --- | --- |
-| [Grok2API](https://github.com/Chenyme/Grok2API) by Chenyme | Multi-account API gateway for Grok, MIT | Go 1.26 + Gin layering (`app / application / domain / infra`), the React admin panel, JWT auth, settings and i18n |
-| Foam scaffold by Arctel | Go service scaffold, MIT | `cmd/foam`, the layered config chain (`config.yaml` → `.env` → process env), Docker Compose packaging |
+| [Rain-kl/PoolX](https://github.com/Rain-kl/PoolX) | 本仓库复制自该代理池面板，MIT | 分叉点的整棵代码树：分层后端、React 管理端、节点 / 池 / 端口配置模型、zashboard 托管 |
+| [Grok2API](https://github.com/Chenyme/Grok2API)（Chenyme） | Grok 多账号 API 网关，MIT | Go 1.26 + Gin 的分层结构（`app / application / domain / infra`）、React 管理端、JWT 鉴权、设置与 i18n 壳层 |
+| [Foam](https://github.com/Rain-kl/Foam)（Arctel） | Go 服务脚手架，MIT | `cmd/foam`、分层配置链（`config.yaml` → `.env` → 环境变量）、Docker Compose 打包 |
 
-The proxy-pool side — node import, pool composition, port binding, Mihomo config rendering — is PoolX's own code. The earlier glider-based version is deprecated and archived on the `glider` branch.
+与面板一起运行的两个组件同样是 MIT：[Mihomo](https://github.com/MetaCubeX/mihomo)（内核，镜像内置或运行时下载）和 [zashboard](https://github.com/Zephyruso/zashboard)（内嵌的仪表盘构建产物）。详见 [NOTICE](./NOTICE)。
 
-## Quick Start
+代理池领域层——节点导入、池组合、端口绑定、Mihomo 配置渲染——来自上游 Rain-kl/PoolX 及其 Grok2API / Foam 血脉；本仓库自己的改动就是上面「相比原版改了什么」列出的那几项，其余仍是上游代码。
 
-### Docker
+## 快速开始
+
+### Docker 部署
+
+镜像内置 Mihomo 二进制（`/opt/mihomo`），配置走 `FOAM_*` 环境变量，不读仓库里的 `config.yaml`。
+
+> [!IMPORTANT]
+> `docker-compose.yml` 默认拉的是**上游**镜像 `ghcr.io/rain-kl/poolx:latest`，其中没有本仓库的 `rotation`、导出订阅等功能；截至本仓库当前提交，也没有发布自己的预构建镜像。先本地构建，再用 `FOAM_IMAGE` 指定：
 
 ```bash
-cp config.example.yaml config.yaml
-# set secrets.jwtSecret, secrets.credentialEncryptionKey, bootstrapAdmin.password
+docker build -t poolx:local .
+
+export FOAM_IMAGE=poolx:local
+export FOAM_SECRETS_JWT_SECRET="$(openssl rand -hex 32)"
+export FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+
 docker compose up -d
-docker compose logs -f foam
+docker compose logs -f poolx
 ```
 
-Default backend listen address: `http://127.0.0.1:8000`
+打开 `http://127.0.0.1:8000`。两点注意：
 
-### Local Development
+- `docker-compose.yml` 里的 `FOAM_BOOTSTRAP_ADMIN_PASSWORD` 是**写死的占位密码**，不会被 `.env` 或 shell 变量覆盖（它是字面量，不是 `${VAR}` 占位符）。首次启动前直接改这一行，登录后再在设置里改一次。
+- `./data` 挂载到 `/app/data` 存放 SQLite 数据库。想用 YAML 而不是环境变量，把文件挂到 `/run/foam/config.yaml`，entrypoint 会复制到工作目录。
+
+### 本地开发
 
 ```bash
 cp config.example.yaml config.yaml
-# set secrets, then:
-make dev              # frontend :8010 + backend :8000
+# 修改 secrets.jwtSecret、secrets.credentialEncryptionKey、bootstrapAdmin.password
+make dev              # 前端 :8010 + 后端 :8000
 ```
 
-Or run separately:
+或分终端启动：
 
 ```bash
 cd backend && go run ./cmd/foam --config ../config.yaml
 cd frontend && pnpm install && pnpm dev
 ```
 
-Dev UI: `http://127.0.0.1:8010`, with the API proxied to `http://127.0.0.1:8000`.
+开发 UI：`http://127.0.0.1:8010`，API 反代到 `http://127.0.0.1:8000`。
 
-## Configuration
+## 配置说明
 
-PoolX does not ask you to hand-maintain a runtime config. The flow is:
+PoolX 不要求你手工维护一份固定的运行配置。流程是：
 
-- Import nodes
-- Organize node pools
-- Define workspace listener profiles
-- Let PoolX render the final runtime config for the core
+- 导入节点
+- 组织节点池
+- 定义工作台监听配置
+- 自动渲染最终的内核运行配置
 
-Copy the template and fill in the required secrets:
+复制模板并填写必要密钥：
 
 ```bash
 cp config.example.yaml config.yaml
 ```
 
-Required fields:
+必填字段：
 
-- `secrets.jwtSecret` — at least 32 characters
-- `secrets.credentialEncryptionKey` — base64-encoded 32-byte key
-- `bootstrapAdmin.password` — initial admin password
+- `secrets.jwtSecret` — 至少 32 个字符
+- `secrets.credentialEncryptionKey` — base64 编码的 32 字节密钥
+- `bootstrapAdmin.password` — 初始管理员密码
 
-Runtime parameters, deployment options and system settings are covered in:
+运行参数、部署方式和系统配置见：
 
 - [docs/architecture.md](./docs/architecture.md)
 - [docs/backend-development.md](./docs/backend-development.md)
 
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT — 见 [LICENSE](./LICENSE)。

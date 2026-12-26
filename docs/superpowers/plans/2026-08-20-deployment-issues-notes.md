@@ -1,9 +1,9 @@
 # 部署踩坑记录：内核启动失败 + 订阅格式支持
 
-> **For agentic workers:** 本文档记录 2026-08-20 本机部署 PoolX 时遇到的两个与 Clash/Mihomo 相关的问题及定位过程，供后续二开时参考修复。其中：问题 1 为操作流程问题（非代码缺陷），问题 2 为代码能力缺口。
+> **For agentic workers:** 本文档记录 2026-08-20 部署 PoolX 时遇到的两个与 Clash/Mihomo 相关的问题及定位过程，供后续二开时参考修复。其中：问题 1 为操作流程问题（非代码缺陷），问题 2 为代码能力缺口。
 
 - **日期：** 2026-08-20
-- **环境：** 本机编译运行（非 Docker），Go 1.26、Node 22、mihomo v1.19.30
+- **环境：** 本地编译运行（非 Docker），Go 1.26、Node 22
 - **相关文档：** `docs/architecture.md`、`docs/backend-development.md`、`AGENTS.md`、skill `new-api` / `database-migration`
 
 ---
@@ -56,7 +56,7 @@ if len(activeProfiles) == 0 {
 
 ### 现象
 
-机场默认的订阅链接（如 `https://wm1855.999631.xyz/w/wm?token=...`）返回 **base64 编码的节点列表**（每行一条 `ss://` / `vmess://` URI），但 PoolX 解析器只支持 YAML 格式（带 `proxies:` 列表）：
+机场默认的订阅链接（形如 `https://<subscription-host>/sub?token=...`）返回 **base64 编码的节点列表**（每行一条 `ss://` / `vmess://` URI），但 PoolX 解析器只支持 YAML 格式（带 `proxies:` 列表）：
 
 ```text
 POST /api/v1/admin/clash/source-configs/subscription → HTTP 500
@@ -72,10 +72,10 @@ POST /api/v1/admin/clash/source-configs/subscription → HTTP 500
 在订阅 URL 追加 `&flag=clash` 参数让订阅服务直接返回标准 YAML 配置：
 
 ```
-https://wm1855.999631.xyz/w/wm?token=...&flag=clash
+https://<subscription-host>/sub?token=...&flag=clash
 ```
 
-验证结果：10 个节点解析成功、0 错误，确认导入后进入节点池（全为 trojan 协议、已启用）。
+验证结果：该 YAML 订阅解析成功、0 错误，确认导入后进入节点池。
 
 ### 二开修复方向
 
@@ -92,7 +92,7 @@ https://wm1855.999631.xyz/w/wm?token=...&flag=clash
 
 ---
 
-## 部署环境备忘（2026-08-20）
+## 网络环境备忘（2026-08-20）
 
 - Go 1.26 工具链：`proxy.golang.org` 与 `go.dev/dl` 被墙，改从 `goproxy.cn` 下载官方 toolchain zip 放入 `$GOMODCACHE/golang.org/` 后 `GOTOOLCHAIN=auto` 生效；Go 模块拉取同样改走 `GOPROXY=https://goproxy.cn,direct`。
 - 阿里云 go tarball 校验和与官方不一致（混入更新版本源码文件），勿用。

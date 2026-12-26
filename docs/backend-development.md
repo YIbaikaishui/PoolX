@@ -1,7 +1,7 @@
 # 后端开发
 
 Module：`github.com/Rain-kl/Foam/backend`  
-Binary：`foam`（`backend/cmd/foam`）
+Binary：`poolx`（`backend/cmd/foam`，入口包名保留 `foam`）
 
 ## 技术栈
 
@@ -36,7 +36,7 @@ Binary：`foam`（`backend/cmd/foam`）
 | `infra/persistence/relational/models.go` / `schema.go` | 表模型与迁移 |
 | `transport/http/example/handler.go` | `/api/v1/admin/examples` CRUD |
 
-### HTTP 契约（示例，对齐 Wavelet）
+### HTTP 契约（示例）
 
 - `GET /api/v1/admin/examples?page=&page_size=&search=`
 - `GET /api/v1/admin/examples/:id`
@@ -56,7 +56,7 @@ Binary：`foam`（`backend/cmd/foam`）
 3. 在 `app.New` 创建 repo + service
 4. 在 `httpserver.Dependencies` 增加字段并在 `server.go` 注册
 5. 补 `*_test.go`（handler 与 service 至少各有覆盖）
-6. `go test ./...` 与 `go build -o foam ./cmd/foam`
+6. `go test ./...` 与 `go build -o poolx ./cmd/foam`
 
 ## 组合根
 
@@ -74,7 +74,7 @@ Binary：`foam`（`backend/cmd/foam`）
 
 ## 数据库迁移（goose + SQL）
 
-对齐 Wavelet：版本化 SQL 嵌入二进制，启动时执行。
+版本化 SQL 嵌入二进制，启动时执行（pressly/goose）。
 
 | 路径 | 说明 |
 | --- | --- |
@@ -152,7 +152,7 @@ cd backend
 go test ./...
 go test -race ./...
 go vet ./...
-go build -o foam ./cmd/foam
+go build -o poolx ./cmd/foam
 ```
 
 建议：

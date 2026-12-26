@@ -12,6 +12,25 @@ This distribution includes modifications and the Foam scaffold by Arctel:
   Copyright (c) 2026 Arctel
   Licensed under the MIT License.
 
+This distribution is copied from and modifies PoolX
+(https://github.com/Rain-kl/PoolX), MIT License. Its LICENSE file carries the
+same "Copyright (c) 2026 Arctel" notice shown above.
+
+The MIT text above is reproduced in the LICENSE file at the root of this
+distribution; the third-party projects below keep their own copyright lines.
+
 Third-party dependencies bundled or linked at build time retain their own
 licenses; consult their respective LICENSE / NOTICE files and your dependency
 lockfiles (e.g. go.mod / pnpm-lock.yaml) for details.
+
+Bundled or downloaded at runtime, both MIT:
+
+Mihomo (https://github.com/MetaCubeX/mihomo):
+  Copyright 2023 KT
+  The core binary. Bundled in the Docker image at /opt/mihomo, or downloaded
+  by the panel from GitHub releases into the data directory.
+
+zashboard (https://github.com/Zephyruso/zashboard):
+  Copyright 2024 Zephyruso
+  Web dashboard. Its prebuilt dist/ is embedded into the Go binary and served
+  under /zashboard/.
