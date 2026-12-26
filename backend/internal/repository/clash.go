@@ -34,6 +34,8 @@ type ProxyNodeRepository interface {
 	// port_profile_nodes / node_test_results bindings in one transaction.
 	DeleteBySourceConfigID(ctx context.Context, sourceConfigID int) error
 	ToggleBatch(ctx context.Context, ids []int, enabled bool) error
+	// ListProtocolStats 按协议类型汇总节点数量，用于前端筛选下拉。
+	ListProtocolStats(ctx context.Context) ([]*clash.ProxyNodeProtocolStat, error)
 }
 
 type NodeTestResultRepository interface {

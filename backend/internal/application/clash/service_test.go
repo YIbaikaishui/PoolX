@@ -13,6 +13,14 @@ import (
 
 func setupTestService(t *testing.T) (*clash.Service, context.Context) {
 	t.Helper()
+	svc, _, ctx := setupTestServiceWithDB(t)
+	return svc, ctx
+}
+
+// setupTestServiceWithDB 与 setupTestService 相同，但额外返回底层库，
+// 方便测试直接通过仓储写入测速结果等状态。
+func setupTestServiceWithDB(t *testing.T) (*clash.Service, *relational.Database, context.Context) {
+	t.Helper()
 	ctx := context.Background()
 
 	tmpDir := t.TempDir()
@@ -37,7 +45,7 @@ func setupTestService(t *testing.T) (*clash.Service, context.Context) {
 	kernelRepo := relational.NewKernelInstanceRepository(db)
 
 	svc := clash.NewService(sourceRepo, nodeRepo, testResRepo, profileRepo, tplRepo, rtRepo, kernelRepo, nil)
-	return svc, ctx
+	return svc, db, ctx
 }
 
 func TestUploadSourceConfigAndConfirm(t *testing.T) {
@@ -702,5 +710,242 @@ func TestUpdatePortProfileToggleIncludeInRuntime(t *testing.T) {
 	}
 	if fetched.Profile.IncludeInRuntime != false {
 		t.Fatalf("expected re-fetched IncludeInRuntime to be false, got %v", fetched.Profile.IncludeInRuntime)
+	}
+}
+
+func TestExportProfileSubscription(t *testing.T) {
+	svc, ctx := setupTestService(t)
+
+	rawYAML := `
+proxies:
+  - name: "HK-Node-01"
+    type: ss
+    server: 10.0.0.1
+    port: 8388
+    cipher: aes-128-gcm
+    password: "pass"
+  - name: "JP-Node-01"
+    type: vmess
+    server: 10.0.0.2
+    port: 443
+    uuid: "a3b82384-143f-423c-a612-42171171a812"
+`
+	cfg, parseRes, err := svc.UploadSourceConfig(ctx, clash.UploadSourceConfigInput{
+		Filename:   "export.yaml",
+		RawContent: rawYAML,
+	})
+	if err != nil {
+		t.Fatalf("UploadSourceConfig failed: %v", err)
+	}
+	if len(parseRes.Nodes) != 2 {
+		t.Fatalf("expected 2 parsed nodes, got %d", len(parseRes.Nodes))
+	}
+	if _, err := svc.ConfirmSourceConfig(ctx, cfg.ID); err != nil {
+		t.Fatalf("ConfirmSourceConfig failed: %v", err)
+	}
+
+	nodes, _, err := svc.ListNodes(ctx, 1, 10, domainclash.ProxyNodeFilter{})
+	if err != nil || len(nodes) != 2 {
+		t.Fatalf("expected 2 imported nodes, got %d (err=%v)", len(nodes), err)
+	}
+	nodeIDs := []int{nodes[0].ID, nodes[1].ID}
+
+	profileView, err := svc.CreatePortProfile(ctx, &domainclash.PortProfile{
+		Name:       "Export-Pool",
+		ListenHost: "127.0.0.1",
+		MixedPort:  7999,
+		KernelType: "mihomo",
+		ProxySettings: domainclash.PortProfileProxySettings{
+			StrategyType: domainclash.PortProfileStrategyRotation,
+		},
+	}, nodeIDs)
+	if err != nil {
+		t.Fatalf("CreatePortProfile failed: %v", err)
+	}
+
+	exported, err := svc.ExportProfileSubscription(ctx, profileView.Profile.ID)
+	if err != nil {
+		t.Fatalf("ExportProfileSubscription failed: %v", err)
+	}
+	if exported.ProxyCount != 2 {
+		t.Errorf("expected proxy_count 2, got %d", exported.ProxyCount)
+	}
+	if exported.StrategyType != domainclash.PortProfileStrategyLoadBalance {
+		t.Errorf("rotation export should render as load-balance, got %q", exported.StrategyType)
+	}
+	if exported.Filename != "Export-Pool.yaml" {
+		t.Errorf("unexpected filename %q", exported.Filename)
+	}
+	for _, want := range []string{"proxies:", "proxy-groups:", "MATCH,Export-Pool", "strategy: round-robin", "HK-Node-01", "JP-Node-01"} {
+		if !strings.Contains(exported.Content, want) {
+			t.Errorf("exported content missing %q:\n%s", want, exported.Content)
+		}
+	}
+	for _, forbidden := range []string{"listeners:", "external-controller:", "fragment_kind"} {
+		if strings.Contains(exported.Content, forbidden) {
+			t.Errorf("exported subscription must not contain runtime field %q:\n%s", forbidden, exported.Content)
+		}
+	}
+
+	// 没绑定节点的端口配置导出应返回错误，而不是空壳 YAML。
+	emptyView, err := svc.CreatePortProfile(ctx, &domainclash.PortProfile{
+		Name:      "Empty-Pool",
+		MixedPort: 7998,
+	}, nil)
+	if err != nil {
+		t.Fatalf("CreatePortProfile(empty) failed: %v", err)
+	}
+	if _, err := svc.ExportProfileSubscription(ctx, emptyView.Profile.ID); err == nil {
+		t.Error("expected error when exporting a profile without nodes")
+	}
+
+	// 不存在的端口配置应返回错误。
+	if _, err := svc.ExportProfileSubscription(ctx, 999999); err == nil {
+		t.Error("expected error when exporting a non-existent profile")
+	}
+}
+
+func TestListNodesProtocolFilterAndLatencySort(t *testing.T) {
+	svc, db, ctx := setupTestServiceWithDB(t)
+
+	rawYAML := `
+proxies:
+  - name: "HK-Node-01"
+    type: ss
+    server: 10.0.0.1
+    port: 8388
+    cipher: aes-128-gcm
+    password: "pass-1"
+  - name: "HK-Node-02"
+    type: ss
+    server: 10.0.0.2
+    port: 8388
+    cipher: aes-128-gcm
+    password: "pass-2"
+  - name: "JP-Node-01"
+    type: trojan
+    server: 10.0.0.3
+    port: 443
+    password: "pass-3"
+  - name: "US-Node-01"
+    type: vmess
+    server: 10.0.0.4
+    port: 443
+    uuid: "a3b82384-143f-423c-a612-42171171a812"
+`
+	cfg, _, err := svc.UploadSourceConfig(ctx, clash.UploadSourceConfigInput{
+		Filename:   "pool.yaml",
+		RawContent: rawYAML,
+	})
+	if err != nil {
+		t.Fatalf("UploadSourceConfig failed: %v", err)
+	}
+	if _, err := svc.ConfirmSourceConfig(ctx, cfg.ID); err != nil {
+		t.Fatalf("ConfirmSourceConfig failed: %v", err)
+	}
+
+	all, total, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{})
+	if err != nil || total != 4 || len(all) != 4 {
+		t.Fatalf("expected 4 nodes, got total=%d len=%d err=%v", total, len(all), err)
+	}
+
+	// 直接写测速结果：HK-Node-01=180ms, HK-Node-02=40ms, JP-Node-01=90ms, US-Node-01 未测速
+	nodeRepo := relational.NewProxyNodeRepository(db)
+	latencies := map[string]int{"HK-Node-01": 180, "HK-Node-02": 40, "JP-Node-01": 90}
+	for _, node := range all {
+		latency, tested := latencies[node.Name]
+		if !tested {
+			continue
+		}
+		if err := nodeRepo.UpdateTestStatus(ctx, node.ID, domainclash.NodeTestStatusSuccess, &latency, ""); err != nil {
+			t.Fatalf("UpdateTestStatus(%s) failed: %v", node.Name, err)
+		}
+	}
+
+	namesOf := func(items []*domainclash.ProxyNode) []string {
+		names := make([]string, len(items))
+		for i, item := range items {
+			names[i] = item.Name
+		}
+		return names
+	}
+
+	// 延迟升序：40 → 90 → 180 → 未测速排最后
+	asc, _, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{Sort: domainclash.ProxyNodeSortLatencyAsc})
+	if err != nil {
+		t.Fatalf("ListNodes(latency_asc) failed: %v", err)
+	}
+	wantAsc := []string{"HK-Node-02", "JP-Node-01", "HK-Node-01", "US-Node-01"}
+	if got := namesOf(asc); strings.Join(got, ",") != strings.Join(wantAsc, ",") {
+		t.Errorf("latency_asc order = %v, want %v", got, wantAsc)
+	}
+
+	// 延迟降序：180 → 90 → 40 → 未测速排最后
+	desc, _, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{Sort: domainclash.ProxyNodeSortLatencyDesc})
+	if err != nil {
+		t.Fatalf("ListNodes(latency_desc) failed: %v", err)
+	}
+	wantDesc := []string{"HK-Node-01", "JP-Node-01", "HK-Node-02", "US-Node-01"}
+	if got := namesOf(desc); strings.Join(got, ",") != strings.Join(wantDesc, ",") {
+		t.Errorf("latency_desc order = %v, want %v", got, wantDesc)
+	}
+
+	// 按协议筛选：只返回 trojan 的 1 个节点
+	trojans, trojanTotal, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{Type: "trojan"})
+	if err != nil {
+		t.Fatalf("ListNodes(type=trojan) failed: %v", err)
+	}
+	if trojanTotal != 1 || len(trojans) != 1 || trojans[0].Name != "JP-Node-01" {
+		t.Errorf("type=trojan filter mismatch: total=%d names=%v", trojanTotal, namesOf(trojans))
+	}
+
+	// 协议筛选 + 延迟排序组合：ss 节点里 40ms 在前
+	ssAsc, ssTotal, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{
+		Type: "ss",
+		Sort: domainclash.ProxyNodeSortLatencyAsc,
+	})
+	if err != nil {
+		t.Fatalf("ListNodes(type=ss, latency_asc) failed: %v", err)
+	}
+	if ssTotal != 2 {
+		t.Errorf("expected 2 ss nodes, got %d", ssTotal)
+	}
+	wantSSAsc := []string{"HK-Node-02", "HK-Node-01"}
+	if got := namesOf(ssAsc); strings.Join(got, ",") != strings.Join(wantSSAsc, ",") {
+		t.Errorf("ss latency_asc order = %v, want %v", got, wantSSAsc)
+	}
+
+	// 默认排序仍为 ID 倒序（后导入的在前），保证既有行为不变
+	def, _, err := svc.ListNodes(ctx, 1, 20, domainclash.ProxyNodeFilter{})
+	if err != nil {
+		t.Fatalf("ListNodes(default) failed: %v", err)
+	}
+	for i := 1; i < len(def); i++ {
+		if def[i-1].ID < def[i].ID {
+			t.Errorf("default order should be id desc, got %v", namesOf(def))
+			break
+		}
+	}
+
+	// 协议统计：ss=2, trojan=1, vmess=1；数量倒序
+	stats, err := svc.ListNodeProtocolStats(ctx)
+	if err != nil {
+		t.Fatalf("ListNodeProtocolStats failed: %v", err)
+	}
+	gotStats := make(map[string]int, len(stats))
+	for _, stat := range stats {
+		gotStats[stat.Type] = stat.Count
+	}
+	wantStats := map[string]int{"ss": 2, "trojan": 1, "vmess": 1}
+	if len(gotStats) != len(wantStats) {
+		t.Errorf("protocol stats = %v, want %v", gotStats, wantStats)
+	}
+	for typ, want := range wantStats {
+		if gotStats[typ] != want {
+			t.Errorf("protocol stat %s = %d, want %d", typ, gotStats[typ], want)
+		}
+	}
+	if stats[0].Type != "ss" {
+		t.Errorf("expected most frequent protocol first, got %q", stats[0].Type)
 	}
 }

@@ -230,6 +230,9 @@ func (r *ProxyNodeRepositoryImpl) List(ctx context.Context, page, pageSize int, 
 	if filter.Enabled != nil {
 		query = query.Where("enabled = ?", *filter.Enabled)
 	}
+	if filter.Type != "" {
+		query = query.Where("type = ?", filter.Type)
+	}
 
 	var total int64
 	if err := query.Count(&total).Error; err != nil {
@@ -237,7 +240,7 @@ func (r *ProxyNodeRepositoryImpl) List(ctx context.Context, page, pageSize int, 
 	}
 
 	var models []proxyNodeModel
-	if err := query.Order("id desc").Limit(pageSize).Offset(offset).Find(&models).Error; err != nil {
+	if err := query.Order(proxyNodeOrderClause(filter.Sort)).Limit(pageSize).Offset(offset).Find(&models).Error; err != nil {
 		return nil, 0, err
 	}
 
@@ -246,6 +249,39 @@ func (r *ProxyNodeRepositoryImpl) List(ctx context.Context, page, pageSize int, 
 		items[i] = toProxyNodeDomain(&m)
 	}
 	return items, total, nil
+}
+
+// proxyNodeOrderClause 把排序常量翻译成 ORDER BY 子句。
+// 延迟排序把未测速（NULL）的节点排在最后，同延迟按 ID 倒序保证稳定。
+func proxyNodeOrderClause(sort string) string {
+	switch sort {
+	case clash.ProxyNodeSortLatencyAsc:
+		return "CASE WHEN last_latency_ms IS NULL THEN 1 ELSE 0 END, last_latency_ms ASC, id DESC"
+	case clash.ProxyNodeSortLatencyDesc:
+		return "CASE WHEN last_latency_ms IS NULL THEN 1 ELSE 0 END, last_latency_ms DESC, id DESC"
+	default:
+		return "id desc"
+	}
+}
+
+// ListProtocolStats 按协议类型汇总节点数量，按数量倒序、类型名正序排列。
+func (r *ProxyNodeRepositoryImpl) ListProtocolStats(ctx context.Context) ([]*clash.ProxyNodeProtocolStat, error) {
+	var rows []struct {
+		Type  string
+		Count int
+	}
+	if err := r.db.WithContext(ctx).Model(&proxyNodeModel{}).
+		Select("type, COUNT(*) AS count").
+		Group("type").
+		Order("count DESC, type ASC").
+		Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	stats := make([]*clash.ProxyNodeProtocolStat, 0, len(rows))
+	for _, row := range rows {
+		stats = append(stats, &clash.ProxyNodeProtocolStat{Type: row.Type, Count: row.Count})
+	}
+	return stats, nil
 }
 
 func (r *ProxyNodeRepositoryImpl) Update(ctx context.Context, item *clash.ProxyNode) error {

@@ -20,12 +20,22 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
   listProxyNodes,
+  listNodeProtocols,
   testProxyNodes,
   deleteProxyNode,
   deleteProxyNodesBatch,
   toggleProxyNodesBatch,
   type ProxyNode,
+  type ProxyNodeProtocolStat,
+  type ProxyNodeSort,
   type TestNodeResult,
 } from '@/shared/api/clash';
 import {
@@ -46,6 +56,11 @@ export function NodePoolPage() {
   const [page, setPage] = useState(1);
   const [keyword, setKeyword] = useState('');
   const [loading, setLoading] = useState(true);
+  // '' 表示全部协议
+  const [protocol, setProtocol] = useState('');
+  // '' 表示默认排序（最新导入在前）
+  const [sort, setSort] = useState<'' | ProxyNodeSort>('');
+  const [protocols, setProtocols] = useState<ProxyNodeProtocolStat[]>([]);
 
   // Batch selection state
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -62,6 +77,8 @@ export function NodePoolPage() {
         page,
         pageSize: 20,
         keyword: keyword.trim() || undefined,
+        type: protocol || undefined,
+        sort: sort || undefined,
       });
       if (isIgnored()) return;
       setNodes(res.items);
@@ -73,6 +90,26 @@ export function NodePoolPage() {
     }
   };
 
+  const fetchProtocols = async (ignoreCheck?: unknown) => {
+    const isIgnored = () => typeof ignoreCheck === 'function' && ignoreCheck();
+    try {
+      const res = await listNodeProtocols();
+      if (isIgnored()) return;
+      setProtocols(res.items);
+    } catch (err) {
+      console.error('Failed to load protocol stats:', err);
+    }
+  };
+
+  useEffect(() => {
+    let ignore = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchProtocols(() => ignore);
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   useEffect(() => {
     let ignore = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -81,7 +118,7 @@ export function NodePoolPage() {
       ignore = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, keyword]);
+  }, [page, keyword, protocol, sort]);
 
   const handleSelectAll = (checked: boolean) => {
     if (checked) {
@@ -240,6 +277,41 @@ export function NodePoolPage() {
             className='pl-9'
           />
         </div>
+        <Select
+          value={protocol || 'all'}
+          onValueChange={(val: string) => {
+            setProtocol(val === 'all' ? '' : val);
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className='w-[160px]'>
+            <SelectValue placeholder='全部协议' />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='all'>全部协议</SelectItem>
+            {protocols.map((item) => (
+              <SelectItem key={item.type} value={item.type}>
+                {item.type.toUpperCase()} ({item.count})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={sort || 'default'}
+          onValueChange={(val: string) => {
+            setSort(val === 'default' ? '' : (val as ProxyNodeSort));
+            setPage(1);
+          }}
+        >
+          <SelectTrigger className='w-[170px]'>
+            <SelectValue placeholder='默认排序' />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value='default'>默认排序</SelectItem>
+            <SelectItem value='latency_asc'>延迟从低到高</SelectItem>
+            <SelectItem value='latency_desc'>延迟从高到低</SelectItem>
+          </SelectContent>
+        </Select>
         <Button onClick={fetchNodes} variant='ghost' size='icon'>
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
         </Button>

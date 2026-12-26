@@ -58,6 +58,7 @@ func (h *Handler) Register(router *gin.RouterGroup) {
 
 	// Nodes Pool
 	router.GET("/clash/nodes", h.listNodes)
+	router.GET("/clash/nodes/protocols", h.listNodeProtocols)
 	router.POST("/clash/nodes/test", h.testNodes)
 	router.GET("/clash/nodes/:id", h.getNode)
 	router.PUT("/clash/nodes/:id", h.updateNode)
@@ -73,6 +74,8 @@ func (h *Handler) Register(router *gin.RouterGroup) {
 	router.DELETE("/clash/port-profiles/:id", h.deletePortProfile)
 	router.POST("/clash/port-profiles/:id/nodes", h.setPortProfileNodes)
 	router.GET("/clash/port-profiles/:id/preview", h.previewPortProfile)
+	// 把端口配置的节点池导出为可订阅的 Clash YAML（只读）
+	router.GET("/clash/port-profiles/:id/export", h.exportPortProfileSubscription)
 
 	// Templates
 	router.GET("/clash/port-profile-templates", h.listTemplates)
@@ -232,6 +235,8 @@ func (h *Handler) listNodes(c *gin.Context) {
 		Keyword:        c.Query("keyword"),
 		SourceConfigID: sourceConfigID,
 		Enabled:        enabledPtr,
+		Type:           strings.TrimSpace(c.Query("type")),
+		Sort:           normalizeNodeSort(c.Query("sort")),
 	}
 
 	items, total, err := h.service.ListNodes(c.Request.Context(), page, pageSize, filter)
@@ -245,6 +250,25 @@ func (h *Handler) listNodes(c *gin.Context) {
 		"page":      page,
 		"page_size": pageSize,
 	})
+}
+
+// normalizeNodeSort 把查询参数收敛到已知排序常量，未知值回落到默认排序。
+func normalizeNodeSort(raw string) string {
+	switch strings.TrimSpace(raw) {
+	case domainclash.ProxyNodeSortLatencyAsc, domainclash.ProxyNodeSortLatencyDesc:
+		return strings.TrimSpace(raw)
+	default:
+		return domainclash.ProxyNodeSortDefault
+	}
+}
+
+func (h *Handler) listNodeProtocols(c *gin.Context) {
+	stats, err := h.service.ListNodeProtocolStats(c.Request.Context())
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, gin.H{"items": stats})
 }
 
 type testNodesRequest struct {
@@ -464,6 +488,16 @@ func (h *Handler) previewPortProfile(c *gin.Context) {
 		return
 	}
 	response.Success(c, http.StatusOK, preview)
+}
+
+func (h *Handler) exportPortProfileSubscription(c *gin.Context) {
+	id, _ := strconv.Atoi(c.Param("id"))
+	exported, err := h.service.ExportProfileSubscription(c.Request.Context(), id)
+	if err != nil {
+		writeServiceError(c, err)
+		return
+	}
+	response.Success(c, http.StatusOK, exported)
 }
 
 // --- Templates ---

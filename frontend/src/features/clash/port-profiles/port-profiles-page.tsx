@@ -31,13 +31,14 @@ import {
   updatePortProfile,
   deletePortProfile,
   previewPortProfile,
+  exportPortProfileSubscription,
   listProxyNodes,
   type PortProfileWithNodes,
   type PortProfileProxySettings,
   type ProxyNode,
   type RenderResult,
 } from '@/shared/api/clash';
-import { Plus, Edit3, Trash2, Eye, Settings, ChevronDown } from 'lucide-react';
+import { Plus, Edit3, Trash2, Eye, Settings, ChevronDown, Download } from 'lucide-react';
 import { ConfirmDialog } from '@/shared/components/confirm-dialog';
 
 export function PortProfilesPage() {
@@ -73,6 +74,7 @@ export function PortProfilesPage() {
   // YAML Preview Sheet state
   const [previewResult, setPreviewResult] = useState<RenderResult | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [exportingId, setExportingId] = useState<number | null>(null);
 
   const fetchData = async (ignoreCheck?: unknown) => {
     const isIgnored = () => typeof ignoreCheck === 'function' && ignoreCheck();
@@ -235,6 +237,34 @@ export function PortProfilesPage() {
     }
   };
 
+  // 把端口配置的节点池导出为可订阅的 Clash YAML（浏览器下载）
+  const handleExportSubscription = async (id: number, name: string) => {
+    try {
+      setExportingId(id);
+      const res = await exportPortProfileSubscription(id);
+      const blob = new Blob([res.content], {
+        type: 'application/yaml;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = res.filename || `${name}.yaml`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(
+        `已导出 ${res.filename}：${res.proxy_count} 个节点，组「${res.group_name}」，策略 ${res.strategy_type}`,
+      );
+    } catch (err) {
+      toast.error(
+        `导出订阅失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setExportingId(null);
+    }
+  };
+
   return (
     <div className='space-y-6 p-6'>
       <div className='flex flex-col md:flex-row md:items-center justify-between gap-4'>
@@ -318,6 +348,19 @@ export function PortProfilesPage() {
                   className='gap-1 text-xs'
                 >
                   <Eye className='h-3.5 w-3.5' /> 预览 YAML
+                </Button>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  onClick={() =>
+                    handleExportSubscription(item.profile.id, item.profile.name)
+                  }
+                  disabled={exportingId === item.profile.id}
+                  className='gap-1 text-xs'
+                  title='导出为可被 Clash/Mihomo 客户端直接导入的订阅 YAML'
+                >
+                  <Download className='h-3.5 w-3.5' />{' '}
+                  {exportingId === item.profile.id ? '导出中...' : '导出订阅'}
                 </Button>
                 <Button
                   size='sm'

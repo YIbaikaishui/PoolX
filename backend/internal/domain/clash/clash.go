@@ -199,4 +199,21 @@ type ProxyNodeFilter struct {
 	Keyword        string
 	SourceConfigID int
 	Enabled        *bool
+	// Type 按协议类型精确筛选（如 ss / vmess / trojan），空值表示不筛选。
+	Type string
+	// Sort 排序方式，取值见 ProxyNodeSort* 常量；空值或未知值按默认（ID 倒序）。
+	Sort string
+}
+
+// ProxyNodeSort* 常量：节点列表排序方式
+const (
+	ProxyNodeSortDefault     = ""
+	ProxyNodeSortLatencyAsc  = "latency_asc"
+	ProxyNodeSortLatencyDesc = "latency_desc"
+)
+
+// ProxyNodeProtocolStat 描述节点池中某个协议类型的节点数量
+type ProxyNodeProtocolStat struct {
+	Type  string `json:"type"`
+	Count int    `json:"count"`
 }

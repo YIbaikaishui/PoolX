@@ -470,6 +470,11 @@ func (s *Service) ListNodes(ctx context.Context, page, pageSize int, filter clas
 	return s.proxyNodeRepo.List(ctx, page, pageSize, filter)
 }
 
+// ListNodeProtocolStats 返回节点池里各协议类型的节点数量，供前端协议筛选使用。
+func (s *Service) ListNodeProtocolStats(ctx context.Context) ([]*clash.ProxyNodeProtocolStat, error) {
+	return s.proxyNodeRepo.ListProtocolStats(ctx)
+}
+
 func (s *Service) GetNode(ctx context.Context, id int) (*clash.ProxyNode, error) {
 	return s.proxyNodeRepo.GetByID(ctx, id)
 }
@@ -702,6 +707,31 @@ func (s *Service) RenderProfilePreview(ctx context.Context, profileID int) (*ren
 	})
 
 	return res, nil
+}
+
+// ExportProfileSubscription 把端口配置绑定的节点池导出为一份可被
+// Clash/Mihomo 客户端直接导入的订阅 YAML（proxies + proxy-groups + rules）。
+// 只读操作，不写 runtime_configs，也不影响内核运行配置。
+func (s *Service) ExportProfileSubscription(ctx context.Context, profileID int) (*renderpkg.SubscriptionResult, error) {
+	p, err := s.portProfileRepo.GetByID(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	nodes, err := s.portProfileRepo.GetProfileNodes(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	if len(nodes) == 0 {
+		return nil, fmt.Errorf("当前端口配置未绑定任何可用节点")
+	}
+	profileCopy := *p
+	if strings.TrimSpace(profileCopy.ProxySettings.TestURL) == "" {
+		profileCopy.ProxySettings.TestURL = s.getDefaultTestURL(ctx)
+	}
+	return renderpkg.RenderSubscriptionConfig(renderpkg.SubscriptionRenderInput{
+		Profile: profileCopy,
+		Nodes:   nodes,
+	})
 }
 
 // --- Templates ---

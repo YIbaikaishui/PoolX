@@ -301,12 +301,23 @@ export async function reuploadSourceConfig(
   );
 }
 
+export type ProxyNodeSort = 'latency_asc' | 'latency_desc';
+
+export interface ProxyNodeProtocolStat {
+  type: string;
+  count: number;
+}
+
 export async function listProxyNodes(params: {
   page?: number;
   pageSize?: number;
   keyword?: string;
   sourceConfigId?: number;
   enabled?: boolean;
+  /** 按协议类型精确筛选，空表示全部 */
+  type?: string;
+  /** 排序方式，空表示默认（最新导入在前） */
+  sort?: ProxyNodeSort;
 }): Promise<{
   items: ProxyNode[];
   total: number;
@@ -321,6 +332,8 @@ export async function listProxyNodes(params: {
     query.set('source_config_id', params.sourceConfigId.toString());
   if (params.enabled !== undefined)
     query.set('enabled', params.enabled ? 'true' : 'false');
+  if (params.type) query.set('type', params.type);
+  if (params.sort) query.set('sort', params.sort);
   return apiRequest<{
     items: ProxyNode[];
     total: number;
@@ -337,6 +350,18 @@ export async function listProxyNodes(params: {
       page: number;
       page_size: number;
     }>(),
+  );
+}
+
+export async function listNodeProtocols(): Promise<{
+  items: ProxyNodeProtocolStat[];
+}> {
+  return apiRequest<{ items: ProxyNodeProtocolStat[] }>(
+    '/api/v1/admin/clash/nodes/protocols',
+    {
+      method: 'GET',
+    },
+    decoder<{ items: ProxyNodeProtocolStat[] }>(),
   );
 }
 
@@ -474,6 +499,28 @@ export async function previewPortProfile(id: number): Promise<RenderResult> {
       method: 'GET',
     },
     decoder<RenderResult>(),
+  );
+}
+
+/** 端口配置（代理池）导出成的可订阅 Clash YAML */
+export interface SubscriptionExport {
+  filename: string;
+  group_name: string;
+  strategy_type: string;
+  proxy_count: number;
+  checksum: string;
+  content: string;
+}
+
+export async function exportPortProfileSubscription(
+  id: number,
+): Promise<SubscriptionExport> {
+  return apiRequest<SubscriptionExport>(
+    `/api/v1/admin/clash/port-profiles/${id}/export`,
+    {
+      method: 'GET',
+    },
+    decoder<SubscriptionExport>(),
   );
 }
 
