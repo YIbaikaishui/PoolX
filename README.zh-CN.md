@@ -1,3 +1,5 @@
+<img src="assets/readme/hero.svg" width="100%" alt="PoolX：把 Clash/Mihomo 节点组织成可复用的代理池">
+
 <p align="right">
   <a href="./README.md">English</a>
 </p>
@@ -46,6 +48,8 @@
 * 节点池管理，支持节点测试、筛选和跨工作台复用
 * 基于工作台的端口配置管理，用于构建代理池入口
 * 监听多个端口，每一个端口对应不同的代理池配置
+* 一键把端口配置的节点池导出为可订阅的 Clash YAML（`proxies` + `proxy-groups` + `rules`，可直接导入客户端）
+* 节点池按协议筛选、按延迟排序（服务端查询，未知排序值回落默认）
 * 内置 zashboard，进一步拓展内核监控和管理能力
 
 ## 典型使用场景

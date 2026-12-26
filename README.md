@@ -1,3 +1,5 @@
+<img src="assets/readme/hero.svg" width="100%" alt="PoolX: Clash/Mihomo nodes organized into reusable proxy pools">
+
 <p align="right">
   <a href="./README.zh-CN.md">中文</a>
 </p>
@@ -51,6 +53,8 @@ This project provides a clean and user-friendly UI for efficiently managing and 
 - Node pool management with testing, filtering, and cross-workspace reuse
 - Workspace-based port configuration for building proxy pool entry points
 - Multiple port listeners, each mapped to a different proxy pool configuration
+- One-click export of a port profile's node pool as a subscribable Clash YAML (`proxies` + `proxy-groups` + `rules`, importable straight into a client)
+- Node pool filtering by protocol and sorting by latency (server-side queries, unknown sort values fall back to default)
 - Built-in zashboard for extended monitoring and management of the core
 
 ---
