@@ -1,19 +1,23 @@
 services:
   poolx:
-    image: "${FOAM_IMAGE:-ghcr.io/rain-kl/poolx:latest}"
+    # 本地构建本仓库代码（含 rotation 策略与导出订阅），不拉取上游镜像。
+    build: .
+    image: poolx:local
     ports:
       - "${FOAM_PORT:-8000}:8000"
     # Compose automatically loads host `.env` for ${VAR} substitution.
-    # Pass FOAM_* into the container when set (empty values do not override config.yaml).
+    # Required variables use `:?` so compose refuses to start when they are
+    # unset or empty instead of falling back to weak built-in defaults.
     environment:
       TZ: "${TZ:-Asia/Shanghai}"
-      # 至少 32 个字符。快速生成：openssl rand -hex 32
-      FOAM_SECRETS_JWT_SECRET: "${FOAM_SECRETS_JWT_SECRET:-replace-with-at-least-32-characters}"
-      # Base64 编码的 32 字节密钥。快速生成：openssl rand -base64 32
-      FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY: "${FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY:-JxVGNK7es4aC+uK/lKyOT5FW0EbcfTDTXM0hWz4SuSs=}"
-      # 系统登录密码, 仅在数据库中没有管理员时使用该密码初始化。
-      FOAM_BOOTSTRAP_ADMIN_USERNAME: "admin"
-      FOAM_BOOTSTRAP_ADMIN_PASSWORD: "12345678"
+      # 必填，至少 32 个字符。生成：openssl rand -hex 32
+      FOAM_SECRETS_JWT_SECRET: "${FOAM_SECRETS_JWT_SECRET:?required - set it in .env, generate with openssl rand -hex 32}"
+      # 必填，Base64 编码的 32 字节密钥。生成：openssl rand -base64 32
+      FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY: "${FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY:?required - set it in .env, generate with openssl rand -base64 32}"
+      # 首次启动的管理员账号（仅数据库中尚无管理员时生效）
+      FOAM_BOOTSTRAP_ADMIN_USERNAME: "${FOAM_BOOTSTRAP_ADMIN_USERNAME:-admin}"
+      # 必填，初始管理员密码；首次登录后请立即在设置中修改
+      FOAM_BOOTSTRAP_ADMIN_PASSWORD: "${FOAM_BOOTSTRAP_ADMIN_PASSWORD:?required - set a strong admin password in .env}"
     volumes:
       - ./data:/app/data
     restart: unless-stopped

@@ -135,25 +135,23 @@ CASE WHEN last_latency_ms IS NULL THEN 1 ELSE 0 END, last_latency_ms ASC, id DES
 
 ### Docker 部署
 
-镜像内置 Mihomo 二进制（`/opt/mihomo`），配置走 `FOAM_*` 环境变量，不读仓库里的 `config.yaml`。
-
-> [!IMPORTANT]
-> `docker-compose.yml` 默认拉的是**上游**镜像 `ghcr.io/rain-kl/poolx:latest`，其中没有本仓库的 `rotation`、导出订阅等功能；截至本仓库当前提交，也没有发布自己的预构建镜像。先本地构建，再用 `FOAM_IMAGE` 指定：
+镜像内置 Mihomo 二进制（`/opt/mihomo`），配置走 `FOAM_*` 环境变量，不读仓库里的 `config.yaml`。`docker-compose.yml` 直接用仓库里的 `Dockerfile` 本地构建（`build: .`，镜像名 `poolx:local`），包含本仓库的 `rotation`、导出订阅等功能；目前不提供预构建镜像。
 
 ```bash
-docker build -t poolx:local .
+cp .env.example .env
+# 编辑 .env，填写三个必填项：
+#   FOAM_SECRETS_JWT_SECRET                至少 32 字符，生成：openssl rand -hex 32
+#   FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY Base64 编码的 32 字节，生成：openssl rand -base64 32
+#   FOAM_BOOTSTRAP_ADMIN_PASSWORD          初始管理员密码，自己设一个强密码
 
-export FOAM_IMAGE=poolx:local
-export FOAM_SECRETS_JWT_SECRET="$(openssl rand -hex 32)"
-export FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f poolx
 ```
 
-打开 `http://127.0.0.1:8000`。两点注意：
+打开 `http://127.0.0.1:8000`。几点注意：
 
-- `docker-compose.yml` 里的 `FOAM_BOOTSTRAP_ADMIN_PASSWORD` 是**写死的占位密码**，不会被 `.env` 或 shell 变量覆盖（它是字面量，不是 `${VAR}` 占位符）。首次启动前直接改这一行，登录后再在设置里改一次。
+- 上面三个变量在 `docker-compose.yml` 里用 `${VAR:?...}` 声明为必填：未设置或为空时 `docker compose` 会直接报错退出，不会带着空密钥或弱密码启动（需要 Docker Compose v2）。
+- 初始管理员只在数据库中还没有管理员时创建；首次登录后请立即在设置里改掉密码。
 - `./data` 挂载到 `/app/data` 存放 SQLite 数据库。想用 YAML 而不是环境变量，把文件挂到 `/run/foam/config.yaml`，entrypoint 会复制到工作目录。
 
 ### 本地开发

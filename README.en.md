@@ -134,25 +134,23 @@ The proxy-pool domain — node import, pool composition, port binding, Mihomo co
 
 ### Docker
 
-The image bundles the Mihomo binary at `/opt/mihomo` and reads configuration from `FOAM_*` environment variables, not from the repository's `config.yaml`.
-
-> [!IMPORTANT]
-> `docker-compose.yml` pulls the **upstream** image `ghcr.io/rain-kl/poolx:latest` by default, which does not contain this fork's `rotation` strategy or the export/filter work. As of the current commit this repository publishes no prebuilt image of its own, so build locally and point `FOAM_IMAGE` at that tag:
+The image bundles the Mihomo binary at `/opt/mihomo` and reads configuration from `FOAM_*` environment variables, not from the repository's `config.yaml`. `docker-compose.yml` builds the image locally from the repository's `Dockerfile` (`build: .`, tagged `poolx:local`), so it includes this fork's `rotation` strategy and export/filter work; no prebuilt image is published.
 
 ```bash
-docker build -t poolx:local .
+cp .env.example .env
+# edit .env and fill in the three required values:
+#   FOAM_SECRETS_JWT_SECRET                at least 32 chars; generate with: openssl rand -hex 32
+#   FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY base64-encoded 32 bytes; generate with: openssl rand -base64 32
+#   FOAM_BOOTSTRAP_ADMIN_PASSWORD          the initial admin password; pick a strong one
 
-export FOAM_IMAGE=poolx:local
-export FOAM_SECRETS_JWT_SECRET="$(openssl rand -hex 32)"
-export FOAM_SECRETS_CREDENTIAL_ENCRYPTION_KEY="$(openssl rand -base64 32)"
-
-docker compose up -d
+docker compose up -d --build
 docker compose logs -f poolx
 ```
 
-Open `http://127.0.0.1:8000`. Two things to know:
+Open `http://127.0.0.1:8000`. A few things to know:
 
-- `docker-compose.yml` pins `FOAM_BOOTSTRAP_ADMIN_PASSWORD` to a placeholder literal, so neither `.env` nor a shell export overrides it. Edit that line before the first start, and change the password again in settings after logging in.
+- The three variables above are declared required in `docker-compose.yml` via `${VAR:?...}`: if one is unset or empty, `docker compose` exits with an error instead of starting with empty keys or a weak password (requires Docker Compose v2).
+- The bootstrap admin is only created when the database has no admin yet; change its password in settings right after the first login.
 - `./data` is mounted at `/app/data` for the SQLite database. To use a YAML file instead of env vars, mount it to `/run/foam/config.yaml`; the entrypoint copies it into place.
 
 ### Local Development
