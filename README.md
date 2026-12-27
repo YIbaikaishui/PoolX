@@ -6,9 +6,11 @@
 
 <div align="center">
 
+<img src="assets/logo.svg" width="56" height="56" alt="PoolX logo">
+
 # PoolX
 
-自托管的 Clash/Mihomo 代理池控制面板，把节点整理成可复用的池。
+适合个人代理池与自建爬虫的 Clash/Mihomo 代理池控制面板，把节点整理成可复用的池。
 
 <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-3DA639.svg"></a>
 <img alt="Go 1.26" src="https://img.shields.io/badge/Go-1.26-00ADD8.svg?logo=go&logoColor=white">
@@ -17,7 +19,7 @@
 
 从订阅或配置文件导入节点，组成节点池，把池绑定到监听端口并选定策略，后端负责渲染 Mihomo 运行配置、管理内核进程。
 
-这个二开版的改动集中在真正影响抓取出网的部分：新建端口配置默认使用轮换策略 `rotation`、代理池一键导出订阅 YAML、节点池按协议筛选与按延迟排序，以及 Windows 下能稳定跑通的测试。转发路径没有动，吞吐上限仍由节点和 Mihomo 内核决定。适合自建爬虫、多出口代理池、自动化采集这类要批量维护节点、又得持续换出口的场景。
+这个二开版的改动集中在真正影响抓取出网的部分：新建端口配置默认使用轮换策略 `rotation`、代理池一键导出订阅 YAML、节点池按协议筛选与按延迟排序，以及 Windows 下能稳定跑通的测试。转发路径没有动，吞吐上限仍由节点和 Mihomo 内核决定。适合个人代理池、自建爬虫、多出口代理池与自动化采集这类要批量维护节点、又得持续换出口的场景。
 
 </div>
 
